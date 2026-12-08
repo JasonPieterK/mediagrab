@@ -1,0 +1,126 @@
+//! Chime, toast, shutdown and CSV export. Port of parts of `extras.py`.
+//! The desktop shortcut is made by the installer.
+use std::io::Write;
+use std::path::Path;
+
+pub const CHIMES: &[(&str, &[(u32, u32)])] = &[
+    ("soft", &[(880, 90), (1175, 90), (1568, 160)]),
+    ("arcade", &[(523, 70), (659, 70), (784, 70), (1047, 180)]),
+    ("bell", &[(1319, 300), (988, 380)]),
+    ("silent", &[]),
+];
+const FAIL: &[(u32, u32)] = &[(330, 200), (247, 260)];
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn Beep(freq: u32, ms: u32) -> i32;
+}
+
+/// Play a chime in a thread. Does nothing outside Windows.
+pub fn play_chime(name: &str, ok: bool) {
+    if ok && name == "silent" {
+        return;
+    }
+    let notes: &'static [(u32, u32)] = if ok { CHIMES.iter().find(|c| c.0 == name).map_or(&[], |c| c.1) } else { FAIL };
+    #[cfg(windows)]
+    std::thread::spawn(move || {
+        for &(f, ms) in notes {
+            // SAFETY: Beep takes two plain integers.
+            unsafe { Beep(f, ms) };
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = notes;
+}
+
+/// PowerShell single quote escape.
+pub fn ps_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+/// Show a balloon notification. Does nothing outside Windows.
+pub fn toast(message: &str) {
+    #[cfg(windows)]
+    {
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$n=New-Object System.Windows.Forms.NotifyIcon;\
+             $n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;\
+             $n.ShowBalloonTip(5000,'Grab media',{},[System.Windows.Forms.ToolTipIcon]::None);Start-Sleep 6;$n.Dispose()",
+            ps_quote(message)
+        );
+        let _ = hidden("powershell").args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]).spawn();
+    }
+    #[cfg(not(windows))]
+    let _ = message;
+}
+
+#[cfg(windows)]
+fn hidden(prog: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new(prog);
+    c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    c
+}
+
+/// Shut down in `seconds`.
+pub fn schedule_shutdown(seconds: u32) {
+    #[cfg(windows)]
+    let _ = hidden("shutdown").args(["/s", "/t", &seconds.to_string()]).status();
+    #[cfg(not(windows))]
+    let _ = seconds;
+}
+
+/// Cancel a planned shutdown.
+pub fn cancel_shutdown() {
+    #[cfg(windows)]
+    let _ = hidden("shutdown").arg("/a").status();
+}
+
+/// One history line for the CSV file.
+pub struct Row {
+    pub date: String,
+    pub fmt: String,
+    pub title: String,
+    pub size: u64,
+    pub url: String,
+    pub path: String,
+}
+
+fn field(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.into() }
+}
+
+/// Write history as CSV with UTF-8 BOM.
+pub fn export_csv(history: &[Row], path: &Path) -> std::io::Result<()> {
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(b"\xEF\xBB\xBFdate,format,title,size_bytes,url,file\r\n")?;
+    for h in history {
+        let size = h.size.to_string();
+        let cols = [&h.date, &h.fmt, &h.title, &size, &h.url, &h.path];
+        let line: Vec<_> = cols.iter().map(|c| field(c)).collect();
+        write!(f, "{}\r\n", line.join(","))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_has_bom_and_quotes() {
+        let p = std::env::temp_dir().join(format!("mg_{}.csv", std::process::id()));
+        let r = Row { date: "d".into(), fmt: "mp3".into(), title: "a,\"b\"".into(), size: 5, url: "u".into(), path: "p".into() };
+        export_csv(&[r], &p).unwrap();
+        let t = std::fs::read(&p).unwrap();
+        let _ = std::fs::remove_file(&p);
+        assert!(t.starts_with(b"\xEF\xBB\xBFdate,format"));
+        assert!(String::from_utf8_lossy(&t).contains("d,mp3,\"a,\"\"b\"\"\",5,u,p\r\n"));
+    }
+
+    #[test]
+    fn quote() {
+        assert_eq!(ps_quote("it's"), "'it''s'");
+    }
+}
