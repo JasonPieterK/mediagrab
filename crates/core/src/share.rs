@@ -37,30 +37,52 @@ pub fn local_ip() -> String {
 }
 
 fn token() -> String {
-    // Time and a random hasher seed. Enough for a short-lived LAN link.
-    use std::hash::{BuildHasher, Hasher};
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
-    format!("{:012x}", h.finish() & 0xffff_ffff_ffff)
+    // 9 bytes from the OS. 18 hex chars.
+    let mut b = [0u8; 9];
+    if getrandom::fill(&mut b).is_err() {
+        // Fallback: clock bits. Weaker, but the link stays short lived.
+        let n = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        b.copy_from_slice(&n.to_le_bytes()[..9]);
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 fn enc(s: &str) -> String {
     s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
         .collect()
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// Serve only the given files. Bind on `bind` (use "0.0.0.0:0" for LAN). Returns (server, url).
-pub fn share_files_on(paths: &[PathBuf], bind: &str, host: &str) -> std::io::Result<(ShareServer, String)> {
+pub fn share_files_on(
+    paths: &[PathBuf],
+    bind: &str,
+    host: &str,
+) -> std::io::Result<(ShareServer, String)> {
     let token = token();
     let files: HashMap<String, PathBuf> = paths
         .iter()
         .filter(|p| p.is_file())
-        .filter_map(|p| Some((format!("/{token}/{}", enc(p.file_name()?.to_str()?)), p.clone())))
+        .filter_map(|p| {
+            Some((
+                format!("/{token}/{}", enc(p.file_name()?.to_str()?)),
+                p.clone(),
+            ))
+        })
         .collect();
     let listener = TcpListener::bind(bind)?;
     let addr = listener.local_addr()?;
@@ -102,7 +124,12 @@ fn handle(mut c: TcpStream, files: &HashMap<String, PathBuf>, index: &str) -> st
         links.sort();
         let links: String = links
             .iter()
-            .map(|(k, v)| format!("<p><a href=\"{k}\">{}</a></p>", esc(&v.file_name().unwrap_or_default().to_string_lossy())))
+            .map(|(k, v)| {
+                format!(
+                    "<p><a href=\"{k}\">{}</a></p>",
+                    esc(&v.file_name().unwrap_or_default().to_string_lossy())
+                )
+            })
             .collect();
         let body = format!("<meta name=\"viewport\" content=\"width=device-width\"><body style=\"font:18px sans-serif;padding:16px\"><h3>Grab media</h3>{links}");
         write!(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\r\n{body}", body.len())
@@ -125,7 +152,9 @@ fn handle(mut c: TcpStream, files: &HashMap<String, PathBuf>, index: &str) -> st
 /// QR matrix with a 2 module border. true = dark. Empty on error.
 pub fn qr_matrix(url: &str) -> Vec<Vec<bool>> {
     use qrcode::{Color, QrCode};
-    let Ok(code) = QrCode::new(url.as_bytes()) else { return vec![] };
+    let Ok(code) = QrCode::new(url.as_bytes()) else {
+        return vec![];
+    };
     let w = code.width();
     let b = 2;
     let mut m = vec![vec![false; w + 2 * b]; w + 2 * b];
@@ -156,8 +185,13 @@ mod tests {
         std::fs::write(&b, "no").unwrap();
         let (srv, url) = share_files_on(&[a], "127.0.0.1:0", "127.0.0.1").unwrap();
         let port = srv.addr.port();
-        let tok = url.trim_end_matches('/').rsplit('/').next().unwrap().to_string();
-        assert_eq!(tok.len(), 12);
+        let tok = url
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap()
+            .to_string();
+        assert_eq!(tok.len(), 18);
         assert!(get(port, &format!("/{tok}/")).contains("a b.txt"));
         assert!(get(port, &format!("/{tok}/a%20b.txt")).ends_with("hello"));
         assert!(get(port, &format!("/{tok}/secret.txt")).starts_with("HTTP/1.1 404"));

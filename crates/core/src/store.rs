@@ -3,6 +3,7 @@ use crate::cmd::Opts;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HISTORY_MAX: usize = 200;
@@ -21,24 +22,44 @@ const TIPS: [&str; 10] = [
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Stats { pub files: u64, pub bytes: u64, pub streak: u64, pub last_day: String, pub playlists: u64 }
+pub struct Stats {
+    pub files: u64,
+    pub bytes: u64,
+    pub streak: u64,
+    pub last_day: String,
+    pub playlists: u64,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Entry { pub url: String, pub path: String, pub title: String, pub fmt: String, pub date: String, pub size: u64 }
+pub struct Entry {
+    pub url: String,
+    pub path: String,
+    pub title: String,
+    pub fmt: String,
+    pub date: String,
+    pub size: u64,
+}
 
 /// A finished file from a job.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct FileRec { pub url: String, pub path: String, pub title: String }
+pub struct FileRec {
+    pub url: String,
+    pub path: String,
+    pub title: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Data {
-    pub theme: String, pub chime: String,
+    pub theme: String,
+    pub chime: String,
     pub history: Vec<Entry>,
-    pub presets: Vec<Value>, pub channels: Vec<Value>,
+    pub presets: Vec<Value>,
+    pub channels: Vec<Value>,
     pub badges: Vec<String>,
-    pub opts: Opts, pub stats: Stats,
+    pub opts: Opts,
+    pub stats: Stats,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -46,25 +67,44 @@ pub struct Data {
 
 impl Default for Data {
     fn default() -> Self {
-        Data { theme: "dark".into(), chime: "soft".into(), history: vec![], presets: vec![], channels: vec![],
-            badges: vec![], opts: Opts::default(), stats: Stats::default(), extra: Map::new() }
+        Data {
+            theme: "dark".into(),
+            chime: "soft".into(),
+            history: vec![],
+            presets: vec![],
+            channels: vec![],
+            badges: vec![],
+            opts: Opts::default(),
+            stats: Stats::default(),
+            extra: Map::new(),
+        }
     }
 }
 
 pub fn data_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA").map(PathBuf::from)
-        .or_else(|| std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from))
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("USERPROFILE")
+                .or_else(|| std::env::var_os("HOME"))
+                .map(PathBuf::from)
+        })
         .unwrap_or_default();
     base.join("yt_grab")
 }
 
 pub fn downloads_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_default().join("Downloads")
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("Downloads")
 }
 
 /// Missing or bad file gives defaults.
 pub fn load(dir: &Path) -> Data {
-    std::fs::read_to_string(dir.join("data.json")).ok()
+    std::fs::read_to_string(dir.join("data.json"))
+        .ok()
         .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_default()
 }
@@ -92,7 +132,8 @@ pub fn archive_path(dir: &Path, mode: &str) -> PathBuf {
     dir.join(format!("archive_{mode}.txt"))
 }
 
-const BADGES: [(&str, fn(&Stats) -> bool); 9] = [
+type Badge = (&'static str, fn(&Stats) -> bool);
+const BADGES: [Badge; 9] = [
     ("First grab", |s| s.files >= 1),
     ("10 files", |s| s.files >= 10),
     ("100 files", |s| s.files >= 100),
@@ -104,7 +145,7 @@ const BADGES: [(&str, fn(&Stats) -> bool); 9] = [
     ("1 GB saved", |s| s.bytes >= 1 << 30),
 ];
 
-/// Days since 1970-01-01 (UTC) to "YYYY-MM-DD".
+/// Days since 1970-01-01 to "YYYY-MM-DD".
 pub fn day_string(days: i64) -> String {
     let z = days + 719468;
     let era = z.div_euclid(146097);
@@ -118,12 +159,57 @@ pub fn day_string(days: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// Local day number. Same scale as UTC days, so `day_string` works.
+#[cfg(windows)]
 pub fn today() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| (d.as_secs() / 86400) as i64).unwrap_or(0)
+    #[repr(C)]
+    #[derive(Default)]
+    struct SystemTime {
+        y: u16,
+        m: u16,
+        dow: u16,
+        d: u16,
+        h: u16,
+        mi: u16,
+        s: u16,
+        ms: u16,
+    }
+    extern "system" {
+        fn GetLocalTime(t: *mut SystemTime);
+    }
+    let mut t = SystemTime::default();
+    // SAFETY: t is a valid SYSTEMTIME. The call only writes to it.
+    unsafe { GetLocalTime(&mut t) };
+    // Days from civil date.
+    let (y, m, d) = (
+        i64::from(t.y) - i64::from(t.m <= 2),
+        i64::from(t.m),
+        i64::from(t.d),
+    );
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468
+}
+
+/// Day number in UTC. No time zone data without extra crates.
+#[cfg(not(windows))]
+pub fn today() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| (d.as_secs() / 86400) as i64)
+        .unwrap_or(0)
 }
 
 /// Pure part of `record`. Returns new badge names. Does not save.
-pub fn record_on(data: &mut Data, files: &[FileRec], mode: &str, playlists: u64, day: i64, size_of: impl Fn(&str) -> u64) -> Vec<String> {
+pub fn record_on(
+    data: &mut Data,
+    files: &[FileRec],
+    mode: &str,
+    playlists: u64,
+    day: i64,
+    size_of: impl Fn(&str) -> u64,
+) -> Vec<String> {
     let (now, yest) = (day_string(day), day_string(day - 1));
     let st = &mut data.stats;
     let mut added = Vec::new();
@@ -131,7 +217,14 @@ pub fn record_on(data: &mut Data, files: &[FileRec], mode: &str, playlists: u64,
         let size = size_of(&f.path);
         st.files += 1;
         st.bytes += size;
-        added.push(Entry { url: f.url.clone(), path: f.path.clone(), title: f.title.clone(), fmt: mode.to_uppercase(), date: now.clone(), size });
+        added.push(Entry {
+            url: f.url.clone(),
+            path: f.path.clone(),
+            title: f.title.clone(),
+            fmt: mode.to_uppercase(),
+            date: now.clone(),
+            size,
+        });
     }
     st.playlists += playlists;
     added.reverse();
@@ -139,18 +232,33 @@ pub fn record_on(data: &mut Data, files: &[FileRec], mode: &str, playlists: u64,
     added.truncate(HISTORY_MAX);
     data.history = added;
     if !files.is_empty() && st.last_day != now {
-        st.streak = if st.last_day == yest { st.streak + 1 } else { 1 };
+        st.streak = if st.last_day == yest {
+            st.streak + 1
+        } else {
+            1
+        };
         st.last_day = now;
     }
-    let fresh: Vec<String> = BADGES.iter().filter(|(n, t)| t(&data.stats) && !data.badges.iter().any(|b| b == n))
-        .map(|(n, _)| n.to_string()).collect();
+    let fresh: Vec<String> = BADGES
+        .iter()
+        .filter(|(n, t)| t(&data.stats) && !data.badges.iter().any(|b| b == n))
+        .map(|(n, _)| n.to_string())
+        .collect();
     data.badges.extend(fresh.iter().cloned());
     fresh
 }
 
 /// Adds files to history and stats, then saves. Returns new badge names.
-pub fn record(dir: &Path, data: &mut Data, files: &[FileRec], mode: &str, playlists: u64) -> Vec<String> {
-    let fresh = record_on(data, files, mode, playlists, today(), |p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0));
+pub fn record(
+    dir: &Path,
+    data: &mut Data,
+    files: &[FileRec],
+    mode: &str,
+    playlists: u64,
+) -> Vec<String> {
+    let fresh = record_on(data, files, mode, playlists, today(), |p| {
+        std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+    });
     let _ = save(dir, data);
     fresh
 }
@@ -169,7 +277,13 @@ mod tests {
         d
     }
     fn f(n: usize) -> Vec<FileRec> {
-        (0..n).map(|i| FileRec { url: "u".into(), path: format!("p{i}"), title: format!("t{i}") }).collect()
+        (0..n)
+            .map(|i| FileRec {
+                url: "u".into(),
+                path: format!("p{i}"),
+                title: format!("t{i}"),
+            })
+            .collect()
     }
 
     #[test]

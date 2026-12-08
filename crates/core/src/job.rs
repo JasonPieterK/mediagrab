@@ -8,8 +8,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-pub const FATAL: [&str; 9] = ["private video", "unavailable", "not available", "sign in", "copyright",
-    "unsupported url", "members-only", "login required", "rate-limit"];
+pub const FATAL: [&str; 9] = [
+    "private video",
+    "unavailable",
+    "not available",
+    "sign in",
+    "copyright",
+    "unsupported url",
+    "members-only",
+    "login required",
+    "rate-limit",
+];
 pub const MAX_ATTEMPTS: u32 = 3;
 #[cfg(windows)]
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -17,17 +26,29 @@ const NO_WINDOW: u32 = 0x0800_0000;
 /// State the UI reads. Clone it with `Job::snapshot`.
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
-    pub url: String, pub title: String, pub pos: String,
-    pub pct: f64, pub speed: String, pub eta: String, pub err: String,
+    pub url: String,
+    pub title: String,
+    pub pos: String,
+    pub pct: f64,
+    pub speed: String,
+    pub eta: String,
+    pub err: String,
     pub files: Vec<FileRec>,
     pub speeds: VecDeque<f64>,
     pub attempts: u32,
-    pub done: bool, pub ok: bool, pub skipped: bool, pub paused: bool,
+    pub done: bool,
+    pub ok: bool,
+    pub skipped: bool,
+    pub paused: bool,
 }
 
 fn clean(s: &str) -> String {
     let s = s.trim();
-    if matches!(s, "" | "NA" | "Unknown") { "--".into() } else { s.into() }
+    if matches!(s, "" | "NA" | "Unknown") {
+        "--".into()
+    } else {
+        s.into()
+    }
 }
 
 /// Parse one output line (T| F| P| or ERROR).
@@ -38,25 +59,43 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
     if line.starts_with("T|") {
         let (_, idx, n, title) = (next(), next(), next(), next());
         s.title = title.into();
-        s.pos = if !idx.is_empty() && !n.is_empty() { format!("{idx}/{n}") } else { String::new() };
+        s.pos = if !idx.is_empty() && !n.is_empty() {
+            format!("{idx}/{n}")
+        } else {
+            String::new()
+        };
     } else if line.starts_with("F|") {
         let (_, url, path, title) = (next(), next(), next(), next());
         if !s.files.iter().any(|f| f.path == path) {
-            s.files.push(FileRec { url: url.into(), path: path.into(), title: title.into() });
+            s.files.push(FileRec {
+                url: url.into(),
+                path: path.into(),
+                title: title.into(),
+            });
         }
     } else if line.starts_with("P|") {
-        let f: Vec<&str> = line.split('|').chain(std::iter::repeat("")).take(5).collect();
-        if let Ok(v) = f[1].trim().trim_end_matches('%').parse() { s.pct = v; }
+        let f: Vec<&str> = line
+            .split('|')
+            .chain(std::iter::repeat(""))
+            .take(5)
+            .collect();
+        if let Ok(v) = f[1].trim().trim_end_matches('%').parse() {
+            s.pct = v;
+        }
         s.speed = clean(f[2]);
         s.eta = clean(f[3]);
         if let Ok(v) = f[4].trim().parse() {
-            if s.speeds.len() == 14 { s.speeds.pop_front(); }
+            if s.speeds.len() == 14 {
+                s.speeds.pop_front();
+            }
             s.speeds.push_back(v);
         }
     } else if line.contains("ERROR") {
         s.err = line.replace("ERROR:", "").trim().into();
         let low = s.err.to_lowercase();
-        if s.url.contains("instagram") && (low.contains("login required") || low.contains("rate-limit")) {
+        if s.url.contains("instagram")
+            && (low.contains("login required") || low.contains("rate-limit"))
+        {
             s.err = "Instagram needs login. Pick your browser for cookies in options.".into();
         }
     }
@@ -84,13 +123,33 @@ fn pump(r: impl Read + Send + 'static, shared: Arc<Mutex<Snapshot>>) -> JoinHand
 
 impl Job {
     pub fn new(exe: &str, url: &str, cfg: &Config, force: bool) -> Job {
-        let host = url.split("//").nth(1).and_then(|r| r.split('/').next()).filter(|h| !h.is_empty()).unwrap_or(url);
-        let snap = Snapshot { url: url.into(), title: host.into(), speed: "--".into(), eta: "--".into(), ..Default::default() };
-        Job { cmd: build_cmd(exe, url, cfg, force), shared: Arc::new(Mutex::new(snap)), child: None, readers: vec![] }
+        let host = url
+            .split("//")
+            .nth(1)
+            .and_then(|r| r.split('/').next())
+            .filter(|h| !h.is_empty())
+            .unwrap_or(url);
+        let snap = Snapshot {
+            url: url.into(),
+            title: host.into(),
+            speed: "--".into(),
+            eta: "--".into(),
+            ..Default::default()
+        };
+        Job {
+            cmd: build_cmd(exe, url, cfg, force),
+            shared: Arc::new(Mutex::new(snap)),
+            child: None,
+            readers: vec![],
+        }
     }
 
-    pub fn snapshot(&self) -> Snapshot { lock(&self.shared).clone() }
-    pub fn shared(&self) -> Arc<Mutex<Snapshot>> { self.shared.clone() }
+    pub fn snapshot(&self) -> Snapshot {
+        lock(&self.shared).clone()
+    }
+    pub fn shared(&self) -> Arc<Mutex<Snapshot>> {
+        self.shared.clone()
+    }
 
     /// Start one attempt. Error means the process did not start.
     pub fn start(&mut self) -> std::io::Result<()> {
@@ -100,30 +159,42 @@ impl Job {
             s.pct = 0.0;
         }
         let mut c = Command::new(&self.cmd[0]);
-        c.args(&self.cmd[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        c.args(&self.cmd[1..])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut c, NO_WINDOW);
         let mut child = c.spawn()?;
         self.readers.clear();
-        if let Some(o) = child.stdout.take() { self.readers.push(pump(o, self.shared.clone())); }
-        if let Some(e) = child.stderr.take() { self.readers.push(pump(e, self.shared.clone())); }
+        if let Some(o) = child.stdout.take() {
+            self.readers.push(pump(o, self.shared.clone()));
+        }
+        if let Some(e) = child.stderr.take() {
+            self.readers.push(pump(e, self.shared.clone()));
+        }
         self.child = Some(child);
         Ok(())
     }
 
     /// True once the job is finished for good (success, skip or out of retries).
     pub fn poll(&mut self) -> bool {
-        if lock(&self.shared).done { return true; }
+        if lock(&self.shared).done {
+            return true;
+        }
         let status = match self.child.as_mut().map(|c| c.try_wait()) {
             Some(Ok(Some(st))) => st,
             Some(Ok(None)) => return false,
-            _ => { // not started, or wait failed
+            _ => {
+                // not started, or wait failed
                 let mut s = lock(&self.shared);
                 s.done = true;
                 return true;
             }
         };
-        for h in self.readers.drain(..) { let _ = h.join(); }
+        for h in self.readers.drain(..) {
+            let _ = h.join();
+        }
         let failed = !status.success();
         let retry = {
             let s = lock(&self.shared);
@@ -132,7 +203,9 @@ impl Job {
         };
         if retry {
             std::thread::sleep(Duration::from_secs(1));
-            if self.start().is_ok() { return false; }
+            if self.start().is_ok() {
+                return false;
+            }
         }
         let mut s = lock(&self.shared);
         s.ok = !failed;
@@ -146,17 +219,25 @@ impl Job {
     }
 
     pub fn toggle_pause(&mut self) {
-        if lock(&self.shared).done || !self.running() { return; }
+        if lock(&self.shared).done || !self.running() {
+            return;
+        }
         let p = !lock(&self.shared).paused;
         lock(&self.shared).paused = p;
-        if let Some(c) = &self.child { set_paused(c.id(), p); }
+        if let Some(c) = &self.child {
+            set_paused(c.id(), p);
+        }
     }
 
     pub fn kill(&mut self) {
-        if !self.running() { return; }
+        if !self.running() {
+            return;
+        }
         let paused = lock(&self.shared).paused;
         if let Some(c) = self.child.as_mut() {
-            if paused { set_paused(c.id(), false); }
+            if paused {
+                set_paused(c.id(), false);
+            }
             let _ = c.kill();
         }
     }
@@ -181,7 +262,11 @@ fn set_paused(pid: u32, paused: bool) {
     unsafe {
         let h = OpenProcess(0x1F0FFF, 0, pid);
         if !h.is_null() {
-            if paused { NtSuspendProcess(h); } else { NtResumeProcess(h); }
+            if paused {
+                NtSuspendProcess(h);
+            } else {
+                NtResumeProcess(h);
+            }
             CloseHandle(h);
         }
     }
@@ -195,7 +280,12 @@ fn set_paused(_pid: u32, _paused: bool) {}
 mod tests {
     use super::*;
 
-    fn snap(url: &str) -> Snapshot { Snapshot { url: url.into(), ..Default::default() } }
+    fn snap(url: &str) -> Snapshot {
+        Snapshot {
+            url: url.into(),
+            ..Default::default()
+        }
+    }
 
     #[test]
     fn t_line() {
@@ -217,11 +307,19 @@ mod tests {
     fn p_line() {
         let mut s = snap("u");
         parse_line(&mut s, "P| 42.5%|1.2MiB/s|00:10|1234567.0");
-        assert_eq!((s.pct, s.speed.as_str(), s.eta.as_str()), (42.5, "1.2MiB/s", "00:10"));
+        assert_eq!(
+            (s.pct, s.speed.as_str(), s.eta.as_str()),
+            (42.5, "1.2MiB/s", "00:10")
+        );
         assert_eq!(s.speeds.len(), 1);
         parse_line(&mut s, "P|50%|NA|Unknown|NA");
-        assert_eq!((s.speed.as_str(), s.eta.as_str(), s.speeds.len()), ("--", "--", 1));
-        for _ in 0..20 { parse_line(&mut s, "P|1%|a|b|5"); }
+        assert_eq!(
+            (s.speed.as_str(), s.eta.as_str(), s.speeds.len()),
+            ("--", "--", 1)
+        );
+        for _ in 0..20 {
+            parse_line(&mut s, "P|1%|a|b|5");
+        }
         assert_eq!(s.speeds.len(), 14);
     }
     #[test]

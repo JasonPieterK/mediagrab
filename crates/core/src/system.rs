@@ -22,7 +22,11 @@ pub fn play_chime(name: &str, ok: bool) {
     if ok && name == "silent" {
         return;
     }
-    let notes: &'static [(u32, u32)] = if ok { CHIMES.iter().find(|c| c.0 == name).map_or(&[], |c| c.1) } else { FAIL };
+    let notes: &'static [(u32, u32)] = if ok {
+        CHIMES.iter().find(|c| c.0 == name).map_or(&[], |c| c.1)
+    } else {
+        FAIL
+    };
     #[cfg(windows)]
     std::thread::spawn(move || {
         for &(f, ms) in notes {
@@ -49,7 +53,9 @@ pub fn toast(message: &str) {
              $n.ShowBalloonTip(5000,'Grab media',{},[System.Windows.Forms.ToolTipIcon]::None);Start-Sleep 6;$n.Dispose()",
             ps_quote(message)
         );
-        let _ = hidden("powershell").args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]).spawn();
+        let _ = hidden("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .spawn();
     }
     #[cfg(not(windows))]
     let _ = message;
@@ -66,7 +72,9 @@ fn hidden(prog: &str) -> std::process::Command {
 /// Shut down in `seconds`.
 pub fn schedule_shutdown(seconds: u32) {
     #[cfg(windows)]
-    let _ = hidden("shutdown").args(["/s", "/t", &seconds.to_string()]).status();
+    let _ = hidden("shutdown")
+        .args(["/s", "/t", &seconds.to_string()])
+        .status();
     #[cfg(not(windows))]
     let _ = seconds;
 }
@@ -77,22 +85,16 @@ pub fn cancel_shutdown() {
     let _ = hidden("shutdown").arg("/a").status();
 }
 
-/// One history line for the CSV file.
-pub struct Row {
-    pub date: String,
-    pub fmt: String,
-    pub title: String,
-    pub size: u64,
-    pub url: String,
-    pub path: String,
-}
-
 fn field(s: &str) -> String {
-    if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.into() }
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.into()
+    }
 }
 
 /// Write history as CSV with UTF-8 BOM.
-pub fn export_csv(history: &[Row], path: &Path) -> std::io::Result<()> {
+pub fn export_csv(history: &[crate::store::Entry], path: &Path) -> std::io::Result<()> {
     let mut f = std::fs::File::create(path)?;
     f.write_all(b"\xEF\xBB\xBFdate,format,title,size_bytes,url,file\r\n")?;
     for h in history {
@@ -111,7 +113,14 @@ mod tests {
     #[test]
     fn csv_has_bom_and_quotes() {
         let p = std::env::temp_dir().join(format!("mg_{}.csv", std::process::id()));
-        let r = Row { date: "d".into(), fmt: "mp3".into(), title: "a,\"b\"".into(), size: 5, url: "u".into(), path: "p".into() };
+        let r = crate::store::Entry {
+            date: "d".into(),
+            fmt: "mp3".into(),
+            title: "a,\"b\"".into(),
+            size: 5,
+            url: "u".into(),
+            path: "p".into(),
+        };
         export_csv(&[r], &p).unwrap();
         let t = std::fs::read(&p).unwrap();
         let _ = std::fs::remove_file(&p);
