@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>mediagrab logo options</title>
+<style>
+body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:1fr 1fr}
+.p{padding:32px 40px}.light{background:#fff;color:#37352f}.dark{background:#191919;color:#e8e8e8}
+h1{font-size:20px;margin:0 0 24px}h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin:24px 0 8px}
+.row{display:flex;align-items:flex-end;gap:24px;padding-bottom:24px;border-bottom:1px solid rgb(128 128 128 / .25)}
+figure{margin:0;display:grid;gap:8px;justify-items:start}figcaption{font-size:12px;opacity:.6}
+img{display:block}
+</style></head><body>
+<script>
+const sizes=[256,64,32,16];
+for(const t of ["light","dark"]){
+  let h=`<section class="p ${t}"><h1>${t==="light"?"Light":"Dark"} background</h1>`;
+  for(let n=1;n<=3;n++){
+    h+=`<h2>Option ${n}</h2><div class="row">`+sizes.map(s=>`<figure><img src="option-${n}.svg" width="${s}" height="${s}" alt="Option ${n} at ${s}px"><figcaption>${s} px</figcaption></figure>`).join("")+`</div>`;
+  }
+  document.body.insertAdjacentHTML("beforeend",h+"</section>");
+}
+</script></body></html>

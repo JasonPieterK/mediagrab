@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="mediagrab logo, option 3: solid arrow in circle">
+  <circle cx="128" cy="128" r="120" fill="#2383E2"/>
+  <path d="M110 64h36v54h34l-52 64-52-64h34z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>
+</svg>
