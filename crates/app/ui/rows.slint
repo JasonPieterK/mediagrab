@@ -1,0 +1,115 @@
+// Progress bar, job row, toast and the animated done check.
+import { Theme } from "theme.slint";
+import { Icon, IconButton, Pill } from "components.slint";
+import { JobItem } from "state.slint";
+
+// Motions 25 and 26.
+export component ProgressBar inherits Rectangle {
+    in property <float> value: 0;
+    in property <string> state: "running";
+    height: 6px; border-radius: 3px; background: Theme.line; clip: true;
+    Rectangle {
+        x: 0; width: parent.width * Math.max(0, Math.min(1, root.value)); height: parent.height; border-radius: 3px;
+        background: root.state == "paused" ? Theme.muted : root.state == "done" ? Theme.green-f : root.state == "error" ? Theme.red-f : Theme.acc;
+        animate width { duration: Theme.d(520ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate background { duration: Theme.d(240ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    }
+}
+
+// Motions 27 and 28: the circle and the mark draw in with a growing clip.
+export component DoneTick inherits Rectangle {
+    in property <bool> on: false;
+    width: 22px; height: 22px;
+    Rectangle {
+        x: 0; width: on ? 22px : 0px; clip: true;
+        animate width { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        Path {
+            x: 0; width: 22px; height: 22px; viewbox-width: 22; viewbox-height: 22;
+            commands: "M 11 1.5 A 9.5 9.5 0 1 1 10.99 1.5 Z";
+            stroke: Theme.green-f; stroke-width: 2px; fill: transparent;
+        }
+    }
+    Rectangle {
+        x: 0; width: on ? 22px : 0px; clip: true;
+        animate width { duration: Theme.d(240ms); delay: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        Path {
+            x: 0; width: 22px; height: 22px; viewbox-width: 22; viewbox-height: 22;
+            commands: "M 6.5 11.5 L 9.8 14.8 L 15.5 8";
+            stroke: Theme.green-f; stroke-width: 2px; fill: transparent; stroke-line-cap: round; stroke-line-join: round;
+        }
+    }
+}
+
+// One job. `compact` is the home queue form. Motions 21 to 24.
+export component JobRow inherits Rectangle {
+    in property <JobItem> job;
+    in property <bool> compact: false;
+    in property <int> i: 0;
+    callback pause(); callback cancel(); callback retry();
+    private property <length> full: compact ? 56px : (job.state == "error" ? 112px : 100px);
+    private property <bool> open: job.opened && !job.removing;
+    private property <bool> live: job.state == "running" || job.state == "paused";
+    height: open ? full : 0px;
+    opacity: open ? 1 : 0;
+    clip: true;
+    animate height { duration: Theme.d(300ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate opacity { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    Rectangle {
+        height: root.full;
+        background: hov.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        hov := TouchArea { }
+        VerticalLayout {
+            padding: Theme.s4; padding-top: Theme.s3; padding-bottom: Theme.s3; spacing: Theme.s2;
+            HorizontalLayout {
+                spacing: Theme.s3; height: 36px;
+                Rectangle {
+                    width: 36px; height: 36px; border-radius: Theme.r2; background: Theme.hover;
+                    Icon { name: job.icon; tint: Theme.gray; x: 9px; y: 9px; visible: job.state != "done"; }
+                    DoneTick { on: job.state == "done"; x: 7px; y: 7px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: job.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
+                    Text {
+                        text: job.state == "error" && job.err != "" ? job.err : job.sub;
+                        color: job.state == "error" ? Theme.red-f : Theme.gray; font-size: Theme.fs-small; overflow: elide;
+                    }
+                }
+                VerticalLayout { alignment: center; Pill {
+                    kind: job.state == "running" ? "blue" : job.state == "done" ? "green" : job.state == "error" ? "red" : "gray";
+                    text: job.state == "running" ? "Downloading" : job.state == "paused" ? "Paused" : job.state == "done" ? "Done" : job.state == "error" ? "Failed" : "Queued";
+                } }
+                if !compact && live: IconButton { icon: job.state == "paused" ? "play" : "pause"; lit: hov.has-hover; clicked => { root.pause(); } }
+                if !compact && job.state == "error": IconButton { icon: "arrow-clockwise"; lit: hov.has-hover; clicked => { root.retry(); } }
+                if !compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
+                if compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
+            }
+            if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
+            if !compact: HorizontalLayout {
+                spacing: Theme.s4; height: 16px;
+                Text { text: job.state == "paused" ? "Paused" : job.speed; color: Theme.gray; font-size: Theme.fs-small; }
+                Text { text: job.state == "done" ? "" : "ETA " + job.eta; color: Theme.gray; font-size: Theme.fs-small; }
+                Text { text: job.pos; color: Theme.gray; font-size: Theme.fs-small; }
+                Rectangle { }
+                Text { text: Math.round(job.pct) + "%"; color: Theme.text; font-size: Theme.fs-small; font-weight: 500; }
+            }
+        }
+    }
+}
+
+// Motion 30: rises 16 px and fades in, leaves the same way.
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <bool> on: false;
+    width: row.preferred-width + 2 * Theme.s4; height: 44px;
+    background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+    opacity: on ? 1 : 0;
+    animate opacity { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    row := HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3; alignment: center;
+        VerticalLayout { alignment: center; Icon { name: "check-circle"; tint: Theme.green-f; } }
+        Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; }
+    }
+}

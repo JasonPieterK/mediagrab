@@ -1,0 +1,39 @@
+// Progress screen: one row for each job, queue actions, finish options.
+import { Theme } from "theme.slint";
+import { Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.slint";
+import { JobRow } from "rows.slint";
+import { Screen, Head, H2 } from "screen.slint";
+import { AppState } from "state.slint";
+
+export component ProgressScreen inherits Screen {
+    private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent"];
+    Reveal { on: root.on; i: 0;
+        Head {
+            title: "Queue";
+            lead: AppState.n-running + " running, " + AppState.n-paused + " paused, " + AppState.n-failed + " failed. Parallel: " + AppState.o-parallel + ".";
+            Button { text: "Pause all"; icon: "pause"; clicked => { AppState.pause-all(); } }
+            Button { text: "Cancel all"; icon: "stop"; clicked => { AppState.cancel-all(); } }
+        }
+    }
+    Reveal { on: root.on; i: 1;
+        Card { VerticalLayout {
+            if AppState.jobs.length == 0: Rectangle { height: 72px; Text { text: "No jobs yet. Add links on the Download page."; color: Theme.muted; font-size: Theme.fs; } }
+            for j[n] in AppState.jobs: JobRow {
+                job: j; i: n;
+                pause => { AppState.pause-job(n); }
+                cancel => { AppState.cancel-job(n); }
+                retry => { AppState.retry-job(n); }
+            }
+        } }
+    }
+    Reveal { on: root.on; i: 2;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "WHEN THE QUEUE ENDS"; }
+            Card { VerticalLayout {
+                SwitchRow { icon: "lightning-slash"; title: "Shut down the PC"; sub: "Ask first. You can cancel for 60 seconds."; checked <=> AppState.o-shutdown; toggled => { AppState.opts-changed(); } }
+                OptRow { icon: "speaker-high"; title: "Chime"; sub: "Soft, arcade, bell, or silent";
+                    Segmented { items: chimes; seg-w: 68px; current <=> AppState.o-chime; selected => { AppState.opts-changed(); AppState.play-chime(); } } }
+            } }
+        }
+    }
+}

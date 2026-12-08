@@ -1,0 +1,32 @@
+// Scrolling page frame, page header and section label.
+import { Theme } from "theme.slint";
+
+export component Screen inherits Flickable {
+    in property <bool> on: true;
+    content-height: col.preferred-height + 2 * Theme.s6;
+    col := VerticalLayout {
+        x: max(Theme.s7, (root.width - 860px) / 2);
+        y: Theme.s6;
+        width: min(860px, root.width - 2 * Theme.s7);
+        height: self.preferred-height;
+        spacing: Theme.s5;
+        @children
+    }
+}
+
+export component Head inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> lead;
+    spacing: Theme.s2;
+    VerticalLayout {
+        alignment: end;
+        Text { text: title; color: Theme.text; font-size: Theme.fs-h1; font-weight: 700; }
+        Text { text: lead; color: Theme.gray; font-size: Theme.fs; }
+    }
+    Rectangle { }
+    HorizontalLayout { alignment: end; spacing: Theme.s2; @children }
+}
+
+export component H2 inherits Text {
+    color: Theme.gray; font-size: Theme.fs-small; font-weight: 600;
+}

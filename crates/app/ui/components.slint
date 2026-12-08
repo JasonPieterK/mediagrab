@@ -1,0 +1,266 @@
+// Basic controls. Curves and times come from docs/animation.md.
+import { Theme } from "theme.slint";
+import { Ic } from "icons.slint";
+
+export component Icon inherits Rectangle {
+    in property <string> name;
+    in property <color> tint: Theme.text;
+    in property <length> size: 18px;
+    in property <angle> rot: 0deg;
+    in property <float> sc: 1.0;
+    width: size; height: size;
+    Rectangle {
+        width: parent.width; height: parent.height;
+        transform-rotation: rot;
+        transform-scale: sc;
+        Image { width: parent.width; height: parent.height; source: Ic.by(name); colorize: tint; }
+    }
+}
+
+// Motion 1 and 6: fade and rise. `on` false snaps back, true plays with a stagger delay.
+export component Reveal inherits Rectangle {
+    in property <bool> on: true;
+    in property <int> i: 0;
+    preferred-height: lay.preferred-height;
+    min-height: lay.min-height;
+    opacity: on ? 1 : 0;
+    animate opacity { duration: on ? Theme.d(360ms) : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    lay := VerticalLayout {
+        padding-top: on ? 0px : Theme.shift * 0.8;
+        animate padding-top { duration: on ? Theme.d(360ms) : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        @children
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> primary: false;
+    in property <bool> ghost: false;
+    in property <bool> large: false;
+    in property <bool> slide: false;
+    in property <bool> spin: false;
+    callback clicked();
+    private property <color> fg: primary ? #ffffff : ghost ? (ta.has-hover ? Theme.text : Theme.gray) : Theme.text;
+    height: large ? 38px : 32px;
+    border-radius: Theme.r2;
+    border-width: ghost ? 0px : 1px;
+    border-color: primary ? Theme.acc : Theme.line;
+    background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : transparent);
+    transform-scale: ta.pressed ? Theme.press : 1.0;
+    animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    HorizontalLayout {
+        padding-left: large ? Theme.s4 : Theme.s3; padding-right: large ? Theme.s4 : Theme.s3; spacing: Theme.s2; alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center; padding-top: slide && ta.has-hover ? 4px : 0px;
+            animate padding-top { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            Icon {
+                name: root.icon; tint: fg; size: 16px;
+                rot: spin ? 360deg : 0deg;
+                animate rot { duration: Theme.d(600ms); easing: cubic-bezier(0.77, 0, 0.175, 1); }
+            }
+        }
+        if root.text != "": Text {
+            text: root.text; color: fg; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
+            animate color { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger: false;
+    in property <bool> lit: false;
+    in property <bool> spin: false;
+    callback clicked();
+    width: 28px; height: 28px; border-radius: Theme.r2;
+    background: ta.has-hover ? Theme.hover : transparent;
+    opacity: (lit || ta.has-hover) ? 1 : 0.55;
+    transform-scale: ta.pressed ? Theme.press : 1.0;
+    animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate opacity { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    Icon {
+        name: root.icon; size: 16px;
+        tint: ta.has-hover ? (danger ? Theme.red-f : Theme.text) : Theme.gray;
+        rot: spin ? 360deg : 0deg;
+        animate rot { duration: Theme.d(600ms); easing: cubic-bezier(0.77, 0, 0.175, 1); }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Motions 13 to 16. The fill is its own rectangle, so the text does not scale.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> selected: false;
+    callback clicked();
+    height: 32px; border-radius: 16px;
+    border-width: 1px;
+    border-color: selected ? transparent : Theme.line;
+    background: (!selected && ta.has-hover) ? Theme.hover : transparent;
+    transform-scale: ta.pressed ? Theme.pop : 1.0;
+    animate background { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    Rectangle {
+        x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: 16px;
+        background: Theme.blue-b;
+        opacity: selected ? 1 : 0;
+        transform-scale: selected || Theme.reduce ? 1.0 : 0.7;
+        animate opacity { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate transform-scale { duration: Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    }
+    HorizontalLayout {
+        padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2; alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                name: root.icon; size: 16px;
+                tint: selected ? Theme.blue-f : (ta.has-hover ? Theme.text : Theme.gray);
+                sc: selected && !Theme.reduce ? 1.12 : 1.0;
+                animate sc { duration: Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+            }
+        }
+        Text {
+            text: root.text; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
+            color: selected ? Theme.blue-f : (ta.has-hover ? Theme.text : Theme.gray);
+            animate color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Motions 18 to 20.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+    width: 36px; height: 20px; border-radius: 10px;
+    background: checked ? Theme.acc : Theme.gp-b;
+    animate background { duration: Theme.d(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    Rectangle {
+        y: 2px; height: 16px; border-radius: 8px; background: #ffffff;
+        width: ta.pressed ? 20px : 16px;
+        x: checked ? (ta.pressed ? 12px : 18px) : 2px;
+        animate width { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate x { duration: Theme.d(280ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    }
+    ta := TouchArea { clicked => { root.checked = !root.checked; root.toggled(root.checked); } }
+}
+
+// Motion 17: the thumb slides to the chosen segment.
+export component Segmented inherits Rectangle {
+    in property <[string]> items;
+    in property <length> seg-w: 72px;
+    in-out property <int> current: 0;
+    callback selected(int);
+    width: items.length * seg-w + 4px; height: 32px;
+    background: Theme.hover; border-radius: Theme.r2;
+    Rectangle {
+        y: 2px; height: parent.height - 4px; width: seg-w; border-radius: 5px;
+        background: Theme.bg; border-width: 1px; border-color: Theme.line;
+        x: 2px + current * seg-w;
+        animate x { duration: Theme.d(280ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+    }
+    for t[i] in items: Rectangle {
+        x: 2px + i * seg-w; width: seg-w;
+        Text {
+            text: t; font-weight: 500; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center;
+            color: current == i ? Theme.text : Theme.gray;
+            animate color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        }
+        TouchArea { clicked => { root.current = i; root.selected(i); } }
+    }
+}
+
+export component Card inherits Rectangle {
+    in property <color> fill: transparent;
+    border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
+    animate border-color { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    @children
+}
+
+// Motion 34: the card rises 2 px on hover. Give it a fixed height.
+export component LiftCard inherits Rectangle {
+    in property <color> fill: transparent;
+    ta := TouchArea { }
+    Rectangle {
+        y: ta.has-hover ? -2px : 0px; height: parent.height;
+        animate y { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
+        @children
+    }
+}
+
+// Status pill. kind: blue, green, red, gray.
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <string> kind: "gray";
+    in property <string> icon;
+    height: 22px; border-radius: 11px;
+    width: t.preferred-width + 2 * Theme.s2 + (icon != "" ? 18px : 0px);
+    background: kind == "blue" ? Theme.blue-b : kind == "green" ? Theme.green-b : kind == "red" ? Theme.red-b : Theme.gp-b;
+    private property <color> fg: kind == "blue" ? Theme.blue-f : kind == "green" ? Theme.green-f : kind == "red" ? Theme.red-f : Theme.gp-f;
+    HorizontalLayout {
+        padding-left: Theme.s2; padding-right: Theme.s2; spacing: Theme.s1; alignment: center;
+        if icon != "": VerticalLayout { alignment: center; Icon { name: icon; size: 14px; tint: fg; } }
+        t := Text { text: root.text; color: fg; font-size: Theme.fs-small; font-weight: 500; vertical-alignment: center; }
+    }
+}
+
+export component SwitchRow inherits Rectangle {
+    in property <string> icon; in property <string> title; in property <string> sub;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    height: 56px;
+    background: ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    ta := TouchArea { clicked => { tg.checked = !tg.checked; root.checked = tg.checked; root.toggled(tg.checked); } }
+    HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+        VerticalLayout { alignment: center; Icon { name: icon; tint: Theme.gray; } }
+        VerticalLayout {
+            alignment: center;
+            Text { text: title; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
+            Text { text: sub; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; tg := Toggle { checked <=> root.checked; toggled(v) => { root.toggled(v); } } }
+    }
+}
+
+// Motion 12: border and ring change on focus.
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 32px; border-radius: Theme.r2; border-width: 1px;
+    border-color: inp.has-focus ? Theme.acc : Theme.line;
+    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    inp := TextInput {
+        x: Theme.s3; width: parent.width - 2 * Theme.s3; y: (parent.height - self.height) / 2;
+        text <=> root.text; font-size: Theme.fs; color: Theme.text; single-line: true;
+        edited => { root.edited(self.text); }
+    }
+    Text { x: Theme.s3; visible: inp.text == ""; text: placeholder; color: Theme.muted; font-size: Theme.fs; vertical-alignment: center; }
+}
+
+// One option line: icon, title, hint and a control on the right.
+export component OptRow inherits Rectangle {
+    in property <string> icon; in property <string> title; in property <string> sub;
+    height: 56px;
+    HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+        VerticalLayout { alignment: center; Icon { name: icon; tint: Theme.gray; } }
+        VerticalLayout {
+            alignment: center;
+            Text { text: title; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
+            Text { text: sub; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+        }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; VerticalLayout { alignment: center; @children } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}

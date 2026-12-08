@@ -1,0 +1,119 @@
+// Home screen: link box, format, quality and the queue.
+import { Theme } from "theme.slint";
+import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow } from "components.slint";
+import { JobRow } from "rows.slint";
+import { Screen, Head, H2 } from "screen.slint";
+import { AppState } from "state.slint";
+
+export component HomeScreen inherits Screen {
+    private property <[string]> mp3-q: ["Best", "192k", "128k"];
+    private property <[string]> mp4-q: ["Best", "1080p", "720p", "480p", "360p"];
+    private property <[string]> names: ["MP3", "MP4", "FLAC", "M4A", "WAV", "OPUS", "GIF clip"];
+    private property <[string]> icons: ["music-note", "film-strip", "waveform", "speaker-high", "equalizer", "microphone-stage", "gif"];
+
+    Reveal { on: root.on; i: 0;
+        Head {
+            title: "Download"; lead: "Paste a link, drop a list, or search by name.";
+            Chip { text: "Clipboard watch"; icon: "clipboard"; selected: AppState.clip-watch; clicked => { AppState.clip-watch = !AppState.clip-watch; AppState.opts-changed(); } }
+        }
+    }
+    Reveal { on: root.on; i: 1;
+        drop := DropArea {
+            can-drop(e) => { DragAction.copy }
+            dropped(e) => { AppState.drop-files(e.data); DragAction.copy }
+            Card {
+                height: 132px;
+                ring := Rectangle {
+                    x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: Theme.r3 + 2px;
+                    border-width: 3px; border-color: Theme.acc.transparentize(0.82);
+                    opacity: inp.has-focus ? 1 : 0;
+                    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                }
+                Rectangle {
+                    border-radius: Theme.r3; border-width: 1px;
+                    border-color: inp.has-focus || drop.has-drag ? Theme.acc : transparent;
+                    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                }
+                VerticalLayout {
+                    padding: Theme.s4; spacing: Theme.s3;
+                    HorizontalLayout {
+                        spacing: Theme.s3;
+                        Icon { name: "link"; tint: Theme.gray; y: 2px; }
+                        Rectangle {
+                            inp := TextInput {
+                                text <=> AppState.link-text; wrap: word-wrap; font-size: Theme.fs; color: Theme.text;
+                                single-line: false; width: parent.width; height: parent.height;
+                            }
+                            Text {
+                                visible: inp.text == ""; text: "https://... or a song name. One link per line.";
+                                color: Theme.muted; font-size: Theme.fs; width: parent.width; wrap: word-wrap;
+                            }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        spacing: Theme.s2;
+                        Button { text: "Paste"; icon: "clipboard"; ghost: true; clicked => { AppState.paste(); } }
+                        Button { text: "Search by name"; icon: "magnifying-glass"; ghost: true; clicked => { AppState.search(AppState.link-text); } }
+                        Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(AppState.link-text); } }
+                        Button { text: "Channels"; icon: "bookmark-simple"; ghost: true; clicked => { AppState.channels(); } }
+                        Rectangle { }
+                        Button { text: "Add to queue"; icon: "download-simple"; primary: true; slide: true; clicked => { AppState.add-link(); } }
+                    }
+                }
+            }
+        }
+    }
+    if AppState.results.length > 0: Card {
+        VerticalLayout {
+            for r[n] in AppState.results: Rectangle {
+                height: 44px; background: ta.has-hover ? Theme.hover : transparent;
+                animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                ta := TouchArea { clicked => { AppState.pick-result(n); } }
+                HorizontalLayout {
+                    padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                    VerticalLayout { alignment: center; Icon { name: "magnifying-glass"; tint: Theme.gray; } }
+                    Text { text: r.title; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; }
+                    Text { text: r.sub; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+    Reveal { on: root.on; i: 2;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "FORMAT"; }
+            HorizontalLayout { spacing: Theme.s2; alignment: start;
+                for nm[n] in names: Chip { text: nm; icon: icons[n]; selected: AppState.mode == n; clicked => { AppState.mode = n; AppState.quality = 0; } }
+            }
+        }
+    }
+    Reveal { on: root.on; i: 3;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "QUALITY"; }
+            Card {
+                HorizontalLayout { padding: Theme.s3; padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                    VerticalLayout { alignment: center; Icon { name: "sliders"; tint: Theme.gray; } }
+                    Text { text: AppState.mode == 0 ? "MP3 bitrate" : AppState.mode == 1 ? "Video height" : "Fixed by format"; color: Theme.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center; }
+                    Rectangle { }
+                    if AppState.mode == 0: Segmented { items: mp3-q; current <=> AppState.quality; selected => { AppState.opts-changed(); } }
+                    if AppState.mode == 1: Segmented { items: mp4-q; seg-w: 64px; current <=> AppState.quality; selected => { AppState.opts-changed(); } }
+                }
+            }
+            Card { VerticalLayout { SwitchRow { icon: "playlist"; title: "Playlists"; sub: "Download the whole list, not one item"; checked <=> AppState.o-playlist; toggled => { AppState.opts-changed(); } } } }
+        }
+    }
+    Reveal { on: root.on; i: 4;
+        HorizontalLayout { spacing: Theme.s3;
+            H2 { text: "QUEUE"; vertical-alignment: center; }
+            Text { text: AppState.status; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; overflow: elide; }
+            Rectangle { }
+            Button { text: AppState.running ? "Running" : "Start"; icon: "play"; primary: true; large: true; clicked => { AppState.start(); } }
+        }
+    }
+    Card {
+        VerticalLayout {
+            if AppState.jobs.length == 0: Rectangle { height: 56px; Text { text: "The queue is empty."; color: Theme.muted; font-size: Theme.fs; } }
+            for j[n] in AppState.jobs: JobRow { job: j; compact: true; i: n; cancel => { AppState.cancel-job(n); } }
+        }
+    }
+}

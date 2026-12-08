@@ -1,3 +1,222 @@
-fn main() {
-    println!("hello from mediagrab");
+#![cfg_attr(windows, windows_subsystem = "windows")]
+//! MediaGrab: Slint window and glue to `mediagrab-core`.
+mod app;
+mod opts;
+
+slint::include_modules!();
+
+use app::App;
+use mediagrab_core::cmd::{is_playlist, Mode};
+use mediagrab_core::{share, store, system, ytdlp};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::Duration;
+
+thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
+
+/// Run `f` on the UI thread state.
+pub fn with<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.as_mut().map(f)))
+}
+
+const MODES: [Mode; 7] = [Mode::Mp3, Mode::Mp4, Mode::Flac, Mode::M4a, Mode::Wav, Mode::Opus, Mode::Gif];
+
+/// Small in-app message. Hides itself after 3 s.
+pub fn toast(a: &App, msg: &str) {
+    let Some(ui) = a.ui.upgrade() else { return };
+    let st = ui.global::<AppState>();
+    st.set_toast(msg.into());
+    st.set_toast_on(true);
+    let w = a.ui.clone();
+    a.toast_timer.start(TimerMode::SingleShot, Duration::from_secs(3), move || {
+        if let Some(u) = w.upgrade() { u.global::<AppState>().set_toast_on(false); }
+    });
+}
+
+fn size_text(b: u64) -> String {
+    match b {
+        0..=1023 => format!("{b} B"),
+        1024..=1_048_575 => format!("{:.0} KB", b as f64 / 1024.0),
+        1_048_576..=1_073_741_823 => format!("{:.1} MB", b as f64 / 1_048_576.0),
+        _ => format!("{:.1} GB", b as f64 / 1_073_741_824.0),
+    }
+}
+
+fn day_text(d: &str) -> String {
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let p: Vec<&str> = d.split('-').collect();
+    match (p.get(1).and_then(|m| m.parse::<usize>().ok()), p.get(2).and_then(|x| x.parse::<u32>().ok())) {
+        (Some(m @ 1..=12), Some(day)) => format!("{} {day}", M[m - 1]),
+        _ => d.into(),
+    }
+}
+
+pub fn refresh_history(ui: &MainWindow, a: &App) {
+    const B: [(&str, &str); 9] = [("First grab", "download-simple"), ("10 files", "files"), ("100 files", "trophy"), ("500 files", "star"),
+        ("3 day streak", "flame"), ("7 day streak", "flame"), ("30 day streak", "flame"), ("Playlist pro", "playlist"), ("1 GB saved", "hard-drives")];
+    let st = ui.global::<AppState>();
+    let hist: Vec<HistItem> = a.data.history.iter().map(|h| HistItem { title: h.title.as_str().into(), fmt: h.fmt.as_str().into(),
+        date: day_text(&h.date).into(), size: size_text(h.size).into(), path: h.path.as_str().into() }).collect();
+    st.set_hist(ModelRc::new(VecModel::from(hist)));
+    let badges: Vec<BadgeItem> = B.iter().map(|(n, i)| BadgeItem { name: (*n).into(), icon: (*i).into(), unlocked: a.data.badges.iter().any(|b| b == n) }).collect();
+    st.set_badges(ModelRc::new(VecModel::from(badges)));
+    let s = &a.data.stats;
+    st.set_st_files(s.files as i32);
+    st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
+    st.set_st_streak(s.streak as i32);
+    st.set_st_lists(s.playlists as i32);
+    st.set_tip(store::tip_of_the_day().into());
+}
+
+fn open(p: &Path) {
+    #[cfg(windows)]
+    let prog = "explorer";
+    #[cfg(not(windows))]
+    let prog = "xdg-open";
+    let target = if p.is_file() { p.parent().unwrap_or(p) } else { p };
+    let _ = std::process::Command::new(prog).arg(target).spawn();
+}
+
+/// Add every http line of `text`. Returns the count.
+fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
+    let st = ui.global::<AppState>();
+    let (mode, q) = (MODES[st.get_mode().clamp(0, 6) as usize], opts::quality(st.get_mode(), st.get_quality()));
+    let n = text.lines().flat_map(|l| l.split_whitespace()).filter(|w| a.add(w, mode, q.clone())).count();
+    if n > 0 && a.data.opts.preview {
+        if let (Some(exe), Some(url)) = (a.exe.clone(), text.split_whitespace().find(|w| is_playlist(w))) {
+            let url = url.to_string();
+            std::thread::spawn(move || {
+                let t = ytdlp::playlist_titles(&exe, &url);
+                let msg = format!("Playlist has {} items: {}", t.len(), t.iter().take(3).cloned().collect::<Vec<_>>().join(", "));
+                let _ = slint::invoke_from_event_loop(move || { with(|a| toast(a, &msg)); });
+            });
+        }
+    }
+    n
+}
+
+fn read_list(p: &Path) -> String { std::fs::read_to_string(p).unwrap_or_default() }
+
+fn main() -> Result<(), slint::PlatformError> {
+    let ui = MainWindow::new()?;
+    let dir = store::data_dir();
+    let data = store::load(&dir);
+    let model = Rc::new(VecModel::<JobItem>::default());
+    ui.global::<AppState>().set_jobs(ModelRc::from(model.clone()));
+    let app = App { ui: ui.as_weak(), data, dir, exe: ytdlp::find_exe().map(|p| p.display().to_string()), entries: vec![], model,
+        running: false, results: vec![], last_clip: String::new(), share: None, toast_timer: Timer::default() };
+    opts::apply(&ui, &app.data);
+    refresh_history(&ui, &app);
+    APP.with(|a| *a.borrow_mut() = Some(app));
+    let st = ui.global::<AppState>();
+
+    let w = ui.as_weak();
+    st.on_add_link({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        let st = ui.global::<AppState>();
+        let text = st.get_link_text().to_string();
+        let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
+        if n > 0 { st.set_link_text("".into()); st.set_status(format!("Added {n}").into()); }
+        else if !text.trim().is_empty() { st.invoke_search(text.into()); } } });
+    st.on_search({ let w = w.clone(); move |q| {
+        let exe = with(|a| a.exe.clone()).flatten();
+        let (Some(exe), Some(ui)) = (exe, w.upgrade()) else { return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(()) };
+        ui.global::<AppState>().set_status("Searching...".into());
+        let w = w.clone();
+        std::thread::spawn(move || {
+            let rows = ytdlp::search(&exe, &q, 5);
+            let _ = slint::invoke_from_event_loop(move || { let Some(ui) = w.upgrade() else { return };
+                let items: Vec<ResultItem> = rows.iter().map(|r| ResultItem { title: r.title.as_str().into(), sub: format!("{} {}", r.channel, r.dur).into() }).collect();
+                with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
+                let st = ui.global::<AppState>();
+                st.set_status(if items.is_empty() { "No results." } else { "" }.into());
+                st.set_results(ModelRc::new(VecModel::from(items))); });
+        }); } });
+    st.on_pick_result({ let w = w.clone(); move |n| { let Some(ui) = w.upgrade() else { return };
+        with(|a| { if let Some(u) = a.results.get(n as usize).cloned() { add_lines(a, &ui, &u); } a.results.clear(); });
+        ui.global::<AppState>().set_results(ModelRc::default()); } });
+    st.on_paste({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        if let Ok(t) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
+            let st = ui.global::<AppState>();
+            st.set_link_text(format!("{}{}\n", st.get_link_text(), t.trim()).trim_start().into());
+        } } });
+    st.on_load_txt({ let w = w.clone(); move |p| { let Some(ui) = w.upgrade() else { return };
+        let text = read_list(Path::new(p.trim().trim_matches('"')));
+        let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
+        ui.global::<AppState>().set_status(format!("Added {n} from file").into()); } });
+    st.on_drop_files({ let w = w.clone(); move |d| { let Some(ui) = w.upgrade() else { return };
+        let mut text = d.plain_text().map(|s| s.to_string()).unwrap_or_default();
+        if let Ok(files) = d.file_paths() { for f in files { text.push('\n'); text.push_str(&read_list(f)); } }
+        let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
+        ui.global::<AppState>().set_status(format!("Added {n} from drop").into()); } });
+    st.on_start(|| { with(|a| { if a.entries.is_empty() { toast(a, "The queue is empty."); } else if a.exe.is_none() { toast(a, "yt-dlp was not found."); } else { a.running = true; } }); });
+    st.on_cancel_job(|i| { with(|a| a.cancel(i as usize)); });
+    st.on_pause_job(|i| { with(|a| a.pause(i as usize)); });
+    st.on_retry_job(|i| { with(|a| a.retry(i as usize)); });
+    st.on_pause_all(|| { with(|a| a.pause_all()); });
+    st.on_cancel_all(|| { with(|a| a.cancel_all()); });
+    st.on_play_chime(|| { with(|a| system::play_chime(&a.data.chime, true)); });
+    st.on_open_path(|p| open(Path::new(p.as_str())));
+    st.on_open_dest({ let w = w.clone(); move || { if let Some(ui) = w.upgrade() { let d = PathBuf::from(ui.global::<AppState>().get_o_dest().as_str()); let _ = std::fs::create_dir_all(&d); open(&d); } } });
+    st.on_opts_changed({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        with(|a| { let was = a.data.opts.shutdown; opts::collect(&ui, &mut a.data); if was && !a.data.opts.shutdown { system::cancel_shutdown(); } let _ = store::save(&a.dir, &a.data); }); } });
+    st.on_theme_changed({ let w = w.clone(); move |i| { let Some(ui) = w.upgrade() else { return };
+        opts::set_theme(&ui, i);
+        with(|a| { opts::collect(&ui, &mut a.data); let _ = store::save(&a.dir, &a.data); }); } });
+    st.on_save_preset({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        with(|a| { opts::collect(&ui, &mut a.data); opts::save_preset(&ui, a); let _ = store::save(&a.dir, &a.data); toast(a, "Preset saved."); }); } });
+    st.on_load_preset({ let w = w.clone(); move |i| { let Some(ui) = w.upgrade() else { return };
+        with(|a| { opts::load_preset(&ui, a, i as usize); toast(a, "Preset loaded."); }); } });
+    st.on_delete_preset({ let w = w.clone(); move |i| { let Some(ui) = w.upgrade() else { return };
+        with(|a| { if (i as usize) < a.data.presets.len() { a.data.presets.remove(i as usize); } opts::show_presets(&ui, a); let _ = store::save(&a.dir, &a.data); }); } });
+    st.on_export_csv(|| { with(|a| {
+        let rows: Vec<system::Row> = a.data.history.iter().map(|h| system::Row { date: h.date.clone(), fmt: h.fmt.clone(), title: h.title.clone(), size: h.size, url: h.url.clone(), path: h.path.clone() }).collect();
+        let p = store::downloads_dir().join("mediagrab_history.csv");
+        let msg = match system::export_csv(&rows, &p) { Ok(()) => format!("Saved {}", p.display()), Err(e) => format!("Export failed: {e}") };
+        toast(a, &msg); }); });
+    st.on_share({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        with(|a| {
+            let paths: Vec<PathBuf> = a.data.history.iter().map(|h| PathBuf::from(&h.path)).filter(|p| p.is_file()).take(20).collect();
+            if paths.is_empty() { return toast(a, "Nothing to share yet."); }
+            match share::share_files(&paths) {
+                Ok((srv, url)) => { let st = ui.global::<AppState>(); st.set_qr(opts::qr_image(&url)); st.set_share_url(url.into()); st.set_share_open(true); a.share = Some(srv); }
+                Err(e) => toast(a, &format!("Share failed: {e}")),
+            } }); } });
+    st.on_close_share({ let w = w.clone(); move || { if let Some(ui) = w.upgrade() { ui.global::<AppState>().set_share_open(false); } with(|a| a.share = None); } });
+    st.on_update_ytdlp({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        match with(|a| a.exe.clone()).flatten() {
+            Some(exe) if !ui.global::<AppState>().get_updating() => { ui.global::<AppState>().set_updating(true); app::update_ytdlp(exe); }
+            Some(_) => {}
+            None => { with(|a| toast(a, "yt-dlp was not found.")); }
+        } } });
+    st.on_channels({ let w = w.clone(); move || { let Some(ui) = w.upgrade() else { return };
+        let text = ui.global::<AppState>().get_link_text().trim().to_string();
+        let (exe, chans) = with(|a| { if text.starts_with("http") && !a.data.channels.iter().any(|c| c.as_str() == Some(&text)) { a.data.channels.push(text.clone().into()); let _ = store::save(&a.dir, &a.data); toast(a, "Channel followed."); }
+            (a.exe.clone(), a.data.channels.iter().filter_map(|c| c.as_str().map(String::from)).collect::<Vec<_>>()) }).unwrap_or_default();
+        if text.starts_with("http") { ui.global::<AppState>().set_link_text("".into()); return; }
+        let Some(exe) = exe else { return };
+        ui.global::<AppState>().set_status(format!("Checking {} channels...", chans.len()).into());
+        let w = w.clone();
+        std::thread::spawn(move || {
+            let items: Vec<_> = chans.iter().flat_map(|c| ytdlp::channel_latest(&exe, c, 8)).collect();
+            let _ = slint::invoke_from_event_loop(move || { let Some(ui) = w.upgrade() else { return };
+                let rows: Vec<ResultItem> = items.iter().map(|i| ResultItem { title: i.title.as_str().into(), sub: SharedString::from("new") }).collect();
+                with(|a| a.results = items.iter().map(|i| i.url.clone()).collect());
+                let st = ui.global::<AppState>();
+                st.set_status(if rows.is_empty() { "No followed channels, or no uploads." } else { "" }.into());
+                st.set_results(ModelRc::new(VecModel::from(rows))); });
+        }); } });
+
+    let tick = Timer::default();
+    tick.start(TimerMode::Repeated, Duration::from_millis(100), || { with(|a| a.tick()); });
+    let clip = Timer::default();
+    let wc = ui.as_weak();
+    clip.start(TimerMode::Repeated, Duration::from_secs(1), move || {
+        let Some(ui) = wc.upgrade() else { return };
+        if !ui.global::<AppState>().get_clip_watch() { return; }
+        let Ok(t) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) else { return };
+        with(|a| if t != a.last_clip && t.trim().starts_with("http") { a.last_clip = t.clone(); let n = add_lines(a, &ui, &t); if n > 0 { toast(a, "Link queued from clipboard."); } });
+    });
+    ui.run()
 }
