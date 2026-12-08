@@ -1,0 +1,14 @@
+[package]
+name = "mediagrab"
+version = "0.1.0"
+edition = "2021"
+authors = ["REPLACE_ME_PUBLISHER_NAME"]
+publish = false
+description = "mediagrab: native Windows GUI for downloading audio and video with yt-dlp."
+
+[[bin]]
+name = "mediagrab"
+path = "src/main.rs"
+
+[dependencies]
+mediagrab-core = { path = "../core" }
