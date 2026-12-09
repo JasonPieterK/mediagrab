@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 
 $YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
 $YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'
-# LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/decisions.md D4.
+# LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
 $FfmpegUrl     = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip'
 $FfmpegSumsUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256'
 

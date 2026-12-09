@@ -57,7 +57,7 @@ Risk: wrong build choice. This can make the installer GPL or non-free. Check the
 - The new app reads and writes the same file as the Python app.
 - Users keep their history, stats, badges, and presets.
 - No migration step is needed.
-- Use serde with the same keys and defaults. See `docs/context.md`.
+- Use serde with the same keys and defaults. See `docs/specs/context.md`.
 - Unknown keys in the file are kept on save.
 
 ## D6: Core logic in `crates/core` (tests on Linux)

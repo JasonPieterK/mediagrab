@@ -2,14 +2,16 @@
 
 | Part | License | Note |
 |---|---|---|
-| Slint (GUI toolkit) | GPLv3, or the royalty-free desktop terms | Open decision. See below. |
-| ffmpeg | LGPL 2.1 or later | Use an LGPL build only. No `--enable-gpl`. No `--enable-nonfree`. |
+| MediaGrab (this app) | MIT | See `LICENSE` in the repo root. |
+| Slint (GUI toolkit) | GPLv3, or the royalty-free desktop terms | Open item. See below. |
+| ffmpeg | LGPL 3 or later (BtbN build n8.1, built with `--enable-version3`) | Use an LGPL build only. No `--enable-gpl`. No `--enable-nonfree`. |
 | yt-dlp | The Unlicense | Keep the license text. |
 | Phosphor Icons | MIT | Notice is in `assets/icons/LICENSE-phosphor.txt`. |
 
 ## Open decision: Slint license
 
-The app license is not chosen yet. Choose one before the first release.
+The app license is MIT. The Slint license choice stays open.
+Slint offers GPLv3 or royalty-free desktop terms. An MIT app needs the royalty-free terms. Read the current Slint terms and add the required attribution before release.
 
 - GPLv3: the whole app must be GPLv3.
 - Royalty-free desktop terms: read the current text. One known condition is an attribution element in the app UI.
@@ -23,4 +25,8 @@ The app license is not chosen yet. Choose one before the first release.
 
 ## Installer files
 
-`installer/licenses/` holds the texts that the installer shows. Replace the ffmpeg file with the full LGPL text before release.
+`installer/licenses/` holds the texts that the installer shows.
+The license page shows the MIT text first, then the FFmpeg LGPL text, then the yt-dlp Unlicense text. This is `combined.txt`.
+The installer also copies `MIT.txt` and `THIRD_PARTY_NOTICES.txt` to `licenses\` in the install folder.
+The root files `LICENSE` and `THIRD_PARTY_NOTICES.md` are the sources for these copies. Update both when one changes.
+Replace the ffmpeg file with the full LGPL text before release.

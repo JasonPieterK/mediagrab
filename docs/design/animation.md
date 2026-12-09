@@ -1,7 +1,7 @@
 # Animation spec
 
-This file lists every motion in `mockups/`. Use it to build the same motion in Slint.
-The mockups are the reference. Open `mockups/index.html` in a browser to see each motion.
+This file lists every motion in `docs/mockups/`. Use it to build the same motion in Slint.
+The mockups are the reference. Open `docs/mockups/index.html` in a browser to see each motion.
 
 ## Rules
 
