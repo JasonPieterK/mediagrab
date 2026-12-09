@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["REPLACE_ME_PUBLISHER_NAME"]
 publish = false
+license.workspace = true
 description = "Pure logic for mediagrab: yt-dlp commands, jobs, store, share, system helpers. No GUI."
 
 [lib]

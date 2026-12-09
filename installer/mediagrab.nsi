@@ -1,4 +1,4 @@
-﻿; MediaGrab installer. Per-user. No admin rights.
+; MediaGrab installer. Per-user. No admin rights.
 ; Run from the repo root: makensis installer/mediagrab.nsi
 ; Code signing: REPLACE_ME_CODESIGN_CERT (sign dist/MediaGrab-Setup.exe after the build)
 Unicode true
@@ -26,6 +26,10 @@ InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 BrandingText "${APPNAME} ${VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Jason Pieter Kusumajaya, MIT License"
 
 !define MUI_ICON "..\assets\icon.ico"
 !define MUI_UNICON "..\assets\icon.ico"
@@ -69,6 +73,8 @@ Section "Install"
   File "${BIN_DIR}\ffmpeg.exe"
   File "..\assets\icon.ico"
   SetOutPath "$INSTDIR\licenses"
+  File "licenses\MIT.txt"
+  File "licenses\THIRD_PARTY_NOTICES.txt"
   File "licenses\ffmpeg-LGPL-2.1.txt"
   File "licenses\yt-dlp-Unlicense.txt"
   SetOutPath "$INSTDIR"
@@ -112,6 +118,8 @@ Section "Uninstall"
   Delete "$INSTDIR\yt-dlp.exe"
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\icon.ico"
+  Delete "$INSTDIR\licenses\MIT.txt"
+  Delete "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
   Delete "$INSTDIR\licenses\ffmpeg-LGPL-2.1.txt"
   Delete "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
   RMDir "$INSTDIR\licenses"
