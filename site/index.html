@@ -17,6 +17,7 @@
 <meta name="twitter:image" content="https://jasonpieterk.github.io/mediagrab/assets/download-dark.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
+<script src="vendor/lenis.min.js" defer></script>
 <script src="main.js"></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
     <p class="hero-note">Windows 10 and 11 · no admin rights</p>
   </div>
 
+  <div class="work-p">
   <div class="work" id="viewer">
     <div class="tabs" role="tablist" aria-label="App screens">
       <button class="tab" role="tab" id="tab-0" aria-selected="true" aria-controls="stage" tabindex="0" data-index="0"><span class="tab-swap">Download</span></button>
@@ -68,6 +70,7 @@
       <figure class="shot"><img src="assets/download-light.png" width="1086" height="753" alt="MediaGrab download screen, light theme"></figure>
     </div>
   </div>
+  </div>
 </section>
 
 <section class="sec" id="how">
@@ -76,19 +79,19 @@
     <ol class="steps">
       <li class="card rise">
         <div class="crop crop-icon"><img src="assets/icon.png" width="256" height="256" alt="MediaGrab app icon" loading="lazy"></div>
-        <p class="step-n">1</p>
+        <p class="step-n"><svg viewBox="0 0 32 32" aria-hidden="true"><circle class="trk" cx="16" cy="16" r="16"/><circle class="ring" cx="16" cy="16" r="16"/></svg><span>1</span></p>
         <h3>Install</h3>
         <p>Run MediaGrab-Setup.exe from the latest release. No admin rights. yt-dlp and ffmpeg come with it.</p>
       </li>
       <li class="card rise">
         <div class="crop"><img class="c2" src="assets/download-dark.png" width="1086" height="753" alt="The link box and add buttons in MediaGrab" loading="lazy"></div>
-        <p class="step-n">2</p>
+        <p class="step-n"><svg viewBox="0 0 32 32" aria-hidden="true"><circle class="trk" cx="16" cy="16" r="16"/><circle class="ring" cx="16" cy="16" r="16"/></svg><span>2</span></p>
         <h3>Paste a link or drop a list</h3>
         <p>Paste links, drop a .txt file with one link per line, or type a song name to search.</p>
       </li>
       <li class="card rise">
         <div class="crop"><img class="c3" src="assets/download-dark.png" width="1086" height="753" alt="Format chips for MP3, MP4, FLAC and more in MediaGrab" loading="lazy"></div>
-        <p class="step-n">3</p>
+        <p class="step-n"><svg viewBox="0 0 32 32" aria-hidden="true"><circle class="trk" cx="16" cy="16" r="16"/><circle class="ring" cx="16" cy="16" r="16"/></svg><span>3</span></p>
         <h3>Pick MP3 or MP4</h3>
         <p>Choose a format and a quality, then press Start. Files land in your folder.</p>
       </li>
@@ -151,11 +154,11 @@
   <div class="wrap narrow">
     <h2 class="rise">Questions</h2>
     <div class="faq rise">
-      <details><summary>Why does Windows SmartScreen warn me?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>The installer is not code signed yet. SmartScreen can show a warning for files it does not know. The source code is public, so you can read it or build the installer yourself.</p></details>
-      <details><summary>Where does MediaGrab keep my data?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>Settings and history are in <code>%APPDATA%\yt_grab\data.json</code>. The uninstaller keeps this folder unless you tick the box.</p></details>
-      <details><summary>Do I need to install yt-dlp or ffmpeg?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>No. The installer includes both. The bundled ffmpeg is an LGPL build. You can update yt-dlp from inside the app.</p></details>
-      <details><summary>Which sites work?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>The sites that yt-dlp supports. MediaGrab does the downloading through yt-dlp.</p></details>
-      <details><summary>What may I download?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>Download only content that you have the right to download.</p></details>
+      <details><summary>Why does Windows SmartScreen warn me?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>The installer is not code signed yet. SmartScreen can show a warning for files it does not know. The source code is public, so you can read it or build the installer yourself.</p></div></details>
+      <details><summary>Where does MediaGrab keep my data?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>Settings and history are in <code>%APPDATA%\yt_grab\data.json</code>. The uninstaller keeps this folder unless you tick the box.</p></div></details>
+      <details><summary>Do I need to install yt-dlp or ffmpeg?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>No. The installer includes both. The bundled ffmpeg is an LGPL build. You can update yt-dlp from inside the app.</p></div></details>
+      <details><summary>Which sites work?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>The sites that yt-dlp supports. MediaGrab does the downloading through yt-dlp.</p></div></details>
+      <details><summary>What may I download?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>Download only content that you have the right to download.</p></div></details>
     </div>
   </div>
 </section>
@@ -173,7 +176,8 @@
         <li><a href="https://github.com/JasonPieterK/mediagrab/blob/main/THIRD_PARTY_NOTICES.md">Credits</a></li>
       </ul>
       <p class="copy">Copyright (c) 2026 Jason Pieter Kusumajaya</p>
-      <p class="copy">Icons: Phosphor Icons (MIT).</p>
+      <p class="copy">Icons: Phosphor Icons (MIT). Smooth scroll: Lenis (MIT).</p>
+      <div class="wordmark" role="img" aria-label="MediaGrab"><span class="l" aria-hidden="true"><span style="--i:0">M</span></span><span class="l" aria-hidden="true"><span style="--i:1">e</span></span><span class="l" aria-hidden="true"><span style="--i:2">d</span></span><span class="l" aria-hidden="true"><span style="--i:3">i</span></span><span class="l" aria-hidden="true"><span style="--i:4">a</span></span><span class="l" aria-hidden="true"><span style="--i:5">G</span></span><span class="l" aria-hidden="true"><span style="--i:6">r</span></span><span class="l" aria-hidden="true"><span style="--i:7">a</span></span><span class="l" aria-hidden="true"><span style="--i:8">b</span></span></div>
     </div>
   </div>
 </footer>
