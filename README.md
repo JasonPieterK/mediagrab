@@ -23,7 +23,7 @@ The installer includes yt-dlp and ffmpeg.
 - Nine naming modes. Sort into folders by channel or format.
 - Presets and channel watch.
 - Synced lyrics (.lrc) from lrclib.net.
-- History, CSV export, stats, badges, and a tip of the day.
+- History, CSV export, stats, and a tip of the day.
 - Phone share with a QR code.
 - Toast, chime, and shutdown when the queue is done.
 - Dark and light theme. Update yt-dlp from inside the app. Pause, resume, and cancel.
@@ -49,10 +49,6 @@ To build the program only: `cargo build --release -p mediagrab`.
 ## Data
 
 Settings and history are in `%APPDATA%\yt_grab\data.json`. The uninstaller keeps this folder unless you tick the box.
-
-## Legacy version
-
-The old Python version is still in the repository root (`yt_grab.py`, `engine.py`, `ui.py`, `store.py`, `extras.py`). It is the legacy version. The new app reads the same data file.
 
 ## Licenses
 

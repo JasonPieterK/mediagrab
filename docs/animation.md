@@ -20,7 +20,7 @@ The mockups are the reference. Open `mockups/index.html` in a browser to see eac
 | ease-out | `cubic-bezier(.23,1,.32,1)` | `cubic-bezier(0.23, 1, 0.32, 1)` | Enter, exit, hover, press |
 | ease-in-out | `cubic-bezier(.77,0,.175,1)` | `cubic-bezier(0.77, 0, 0.175, 1)` | Spin, long moves |
 | ease-drawer | `cubic-bezier(.32,.72,0,1)` | `cubic-bezier(0.32, 0.72, 0, 1)` | Sliding thumb, nav marker, toast |
-| spring | `cubic-bezier(.34,1.56,.64,1)` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Chip select, toggle thumb, badge |
+| spring | `cubic-bezier(.34,1.56,.64,1)` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Chip select, toggle thumb |
 
 The spring curve goes past 1 and returns. This gives a small overshoot. No physics engine is needed.
 
@@ -62,7 +62,6 @@ The spring curve goes past 1 and returns. This gives a small overshoot. No physi
 | 32 | Preset row | Load preset | 600 ms | ease-out | background flash, blue to none |
 | 33 | Stat number | History opens | 700 ms | ease-out (cubic) | counts from 0 to the value |
 | 34 | Stat card | Hover | 220 ms | ease-out | y 0 to -2 px |
-| 35 | Badge ring | Hover (unlocked badge only) | 320 ms | spring | scale 1.1, rotate -6 deg |
 | 36 | History row | Hover | 120 ms | ease-out | background color |
 | 37 | Pause and resume icon | Click | instant swap | none | icon (pause to play) |
 
@@ -87,7 +86,7 @@ The app must read this setting and use the reduced rules.
 |---|---|
 | 1, 2, 6, 23, 24 | Opacity only. No y or x shift. |
 | 5, 10, 15, 20 | No scale. Color change stays. |
-| 8, 13, 14, 19, 35 | No rotate and no scale. Show the end state, fade only. |
+| 8, 13, 14, 19 | No rotate and no scale. Show the end state, fade only. |
 | 17, 3 | Jump to the new place. |
 | 27, 28 | Show the finished check at once. |
 | 31 | No spin. |

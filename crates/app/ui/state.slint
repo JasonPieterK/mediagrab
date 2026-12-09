@@ -9,7 +9,6 @@ export struct JobItem {
     removing: bool,
 }
 export struct HistItem { title: string, fmt: string, date: string, size: string, path: string }
-export struct BadgeItem { name: string, icon: string, unlocked: bool }
 export struct PresetItem { name: string, desc: string }
 export struct ResultItem { title: string, sub: string }
 
@@ -40,8 +39,7 @@ export global AppState {
     in-out property <int> flash-preset: -1;
     // history
     in-out property <[HistItem]> hist;
-    in-out property <[BadgeItem]> badges;
-    in-out property <int> st-files; in-out property <float> st-gb; in-out property <int> st-streak; in-out property <int> st-lists;
+    in-out property <int> st-files; in-out property <float> st-gb; in-out property <int> st-lists;
     in-out property <string> tip;
     // share dialog
     in-out property <bool> share-open: false;
@@ -52,7 +50,7 @@ export global AppState {
     in-out property <bool> toast-on: false;
 
     callback add-link(); callback paste(); callback search(string); callback pick-result(int);
-    callback load-txt(string); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
+    callback load-txt(); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
     callback pause-all(); callback cancel-all(); callback save-preset(); callback load-preset(int); callback delete-preset(int);
     callback export-csv(); callback share(); callback close-share(); callback update-ytdlp(); callback open-path(string);
     callback open-dest(); callback channels(); callback opts-changed(); callback theme-changed(int); callback open-hist(); callback play-chime();

@@ -55,7 +55,7 @@ export component HomeScreen inherits Screen {
                         spacing: Theme.s2;
                         Button { text: "Paste"; icon: "clipboard"; ghost: true; clicked => { AppState.paste(); } }
                         Button { text: "Search by name"; icon: "magnifying-glass"; ghost: true; clicked => { AppState.search(AppState.link-text); } }
-                        Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(AppState.link-text); } }
+                        Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(); } }
                         Button { text: "Channels"; icon: "bookmark-simple"; ghost: true; clicked => { AppState.channels(); } }
                         Rectangle { }
                         Button { text: "Add to queue"; icon: "download-simple"; primary: true; slide: true; clicked => { AppState.add-link(); } }

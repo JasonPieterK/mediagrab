@@ -209,7 +209,7 @@ impl App {
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
         if ok && !snap.skipped {
-            let fresh = store::record(
+            store::record(
                 &self.dir,
                 &mut self.data,
                 &snap.files,
@@ -228,9 +228,6 @@ impl App {
                 });
             }
             crate::refresh_history(ui, self);
-            if let Some(b) = fresh.first() {
-                crate::toast(self, &format!("Badge unlocked: {b}"));
-            }
         }
         system::play_chime(&self.data.chime, ok);
         let msg = if ok {

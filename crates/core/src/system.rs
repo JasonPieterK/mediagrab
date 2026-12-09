@@ -61,6 +61,22 @@ pub fn toast(message: &str) {
     let _ = message;
 }
 
+/// Windows file picker for a list of links. Blocks until closed. None if cancelled or not Windows.
+pub fn pick_txt() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        let script = "Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.OpenFileDialog;             $d.Filter='Text files|*.txt|All files|*.*';if($d.ShowDialog() -eq 'OK'){$d.FileName}";
+        let out = hidden("powershell")
+            .args(["-NoProfile", "-STA", "-Command", script])
+            .output()
+            .ok()?;
+        let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (!p.is_empty()).then(|| p.into())
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 #[cfg(windows)]
 fn hidden(prog: &str) -> std::process::Command {
     use std::os::windows::process::CommandExt;

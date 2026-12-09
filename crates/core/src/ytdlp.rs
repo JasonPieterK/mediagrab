@@ -246,6 +246,14 @@ pub fn update_ytdlp(exe: &str) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn search_real_output() {
+        let real = "mGzoZP-5LEM\t3:56\tPhil Wickham\tPhil Wickham - Angels (Glory To God) - Live [Official Video]\n-S9HLhsjch0\t3:44\tPhil Wickham\tPhil Wickham - Angels (Glory To God) [Official Lyric Video]\n";
+        let rows = parse_search(real);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].url, "https://www.youtube.com/watch?v=-S9HLhsjch0");
+        assert_eq!(rows[0].channel, "Phil Wickham");
+    }
+    #[test]
     fn parsers() {
         let r = parse_search("abc\t3:00\tCh\tSong\nbad line\n");
         assert_eq!(r.len(), 1);

@@ -69,12 +69,12 @@ The new app must do all of these things. Each item comes from the Python app.
 
 29. Save synced lyrics as a .lrc file next to each audio file. Source: lrclib.net.
 
-### History, stats, and badges
+### History and stats
 
 30. History: keep the last 200 finished files. Show title, format, date, and size.
 31. Export history to CSV (UTF-8 with BOM).
-32. Stats: files count, bytes saved, daily streak, and playlist count.
-33. Badges: nine unlock rules (see `docs/context.md`). Unlocked badges show as cards.
+32. Stats: files count, bytes saved, and playlist count.
+33. Removed: badges and day streak. The `badges` and `streak` fields stay in `data.json` for old files.
 34. Tip of the day: one tip card per day.
 
 ### Sharing

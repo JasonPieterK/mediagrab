@@ -1,4 +1,4 @@
-//! Settings, history, stats, badges and tips in `data.json`. Port of `store.py`.
+//! Settings, history, stats and tips in `data.json`. Port of `store.py`.
 use crate::cmd::Opts;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -132,19 +132,6 @@ pub fn archive_path(dir: &Path, mode: &str) -> PathBuf {
     dir.join(format!("archive_{mode}.txt"))
 }
 
-type Badge = (&'static str, fn(&Stats) -> bool);
-const BADGES: [Badge; 9] = [
-    ("First grab", |s| s.files >= 1),
-    ("10 files", |s| s.files >= 10),
-    ("100 files", |s| s.files >= 100),
-    ("500 files", |s| s.files >= 500),
-    ("3 day streak", |s| s.streak >= 3),
-    ("7 day streak", |s| s.streak >= 7),
-    ("30 day streak", |s| s.streak >= 30),
-    ("Playlist pro", |s| s.playlists >= 1),
-    ("1 GB saved", |s| s.bytes >= 1 << 30),
-];
-
 /// Days since 1970-01-01 to "YYYY-MM-DD".
 pub fn day_string(days: i64) -> String {
     let z = days + 719468;
@@ -201,7 +188,7 @@ pub fn today() -> i64 {
         .unwrap_or(0)
 }
 
-/// Pure part of `record`. Returns new badge names. Does not save.
+/// Pure part of `record`. Does not save.
 pub fn record_on(
     data: &mut Data,
     files: &[FileRec],
@@ -209,8 +196,8 @@ pub fn record_on(
     playlists: u64,
     day: i64,
     size_of: impl Fn(&str) -> u64,
-) -> Vec<String> {
-    let (now, yest) = (day_string(day), day_string(day - 1));
+) {
+    let now = day_string(day);
     let st = &mut data.stats;
     let mut added = Vec::new();
     for f in files {
@@ -231,36 +218,20 @@ pub fn record_on(
     added.append(&mut data.history);
     added.truncate(HISTORY_MAX);
     data.history = added;
-    if !files.is_empty() && st.last_day != now {
-        st.streak = if st.last_day == yest {
-            st.streak + 1
-        } else {
-            1
-        };
-        st.last_day = now;
-    }
-    let fresh: Vec<String> = BADGES
-        .iter()
-        .filter(|(n, t)| t(&data.stats) && !data.badges.iter().any(|b| b == n))
-        .map(|(n, _)| n.to_string())
-        .collect();
-    data.badges.extend(fresh.iter().cloned());
-    fresh
 }
 
-/// Adds files to history and stats, then saves. Returns new badge names.
+/// Adds files to history and stats, then saves.
 pub fn record(
     dir: &Path,
     data: &mut Data,
     files: &[FileRec],
     mode: &str,
     playlists: u64,
-) -> Vec<String> {
-    let fresh = record_on(data, files, mode, playlists, today(), |p| {
+) {
+    record_on(data, files, mode, playlists, today(), |p| {
         std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
     });
     let _ = save(dir, data);
-    fresh
 }
 
 pub fn tip_of_the_day() -> &'static str {
@@ -313,21 +284,12 @@ mod tests {
         assert_eq!(load(&tmp("none")), Data::default());
     }
     #[test]
-    fn streak_and_badges() {
+    fn record_counts() {
         let mut d = Data::default();
         let sz = |_: &str| 1u64;
-        let b = record_on(&mut d, &f(1), "mp3", 0, 100, sz);
-        assert_eq!(b, vec!["First grab"]);
-        assert_eq!(d.stats.streak, 1);
         record_on(&mut d, &f(1), "mp3", 0, 100, sz);
-        assert_eq!(d.stats.streak, 1);
-        record_on(&mut d, &f(1), "mp3", 1, 101, sz);
-        assert_eq!(d.stats.streak, 2);
-        let b = record_on(&mut d, &f(1), "mp3", 0, 102, sz);
-        assert_eq!(b, vec!["3 day streak"]);
-        record_on(&mut d, &f(1), "mp3", 0, 110, sz);
-        assert_eq!(d.stats.streak, 1);
-        assert!(d.badges.contains(&"Playlist pro".to_string()));
+        record_on(&mut d, &f(2), "mp3", 1, 101, sz);
+        assert_eq!((d.stats.files, d.stats.bytes, d.stats.playlists), (3, 3, 1));
         assert_eq!(d.history[0].fmt, "MP3");
     }
     #[test]
@@ -338,6 +300,5 @@ mod tests {
         assert_eq!(d.history.len(), 200);
         assert_eq!(d.history[0].title, "t99");
         assert_eq!(d.stats.files, 250);
-        assert!(d.badges.contains(&"100 files".to_string()));
     }
 }

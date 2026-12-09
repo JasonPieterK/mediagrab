@@ -70,17 +70,6 @@ fn day_text(d: &str) -> String {
 }
 
 pub fn refresh_history(ui: &MainWindow, a: &App) {
-    const B: [(&str, &str); 9] = [
-        ("First grab", "download-simple"),
-        ("10 files", "files"),
-        ("100 files", "trophy"),
-        ("500 files", "star"),
-        ("3 day streak", "flame"),
-        ("7 day streak", "flame"),
-        ("30 day streak", "flame"),
-        ("Playlist pro", "playlist"),
-        ("1 GB saved", "hard-drives"),
-    ];
     let st = ui.global::<AppState>();
     let hist: Vec<HistItem> = a
         .data
@@ -95,19 +84,9 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
         })
         .collect();
     st.set_hist(ModelRc::new(VecModel::from(hist)));
-    let badges: Vec<BadgeItem> = B
-        .iter()
-        .map(|(n, i)| BadgeItem {
-            name: (*n).into(),
-            icon: (*i).into(),
-            unlocked: a.data.badges.iter().any(|b| b == n),
-        })
-        .collect();
-    st.set_badges(ModelRc::new(VecModel::from(badges)));
     let s = &a.data.stats;
     st.set_st_files(s.files as i32);
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
-    st.set_st_streak(s.streak as i32);
     st.set_st_lists(s.playlists as i32);
     st.set_tip(store::tip_of_the_day().into());
 }
@@ -207,6 +186,9 @@ fn main() -> Result<(), slint::PlatformError> {
     st.on_search({
         let w = w.clone();
         move |q| {
+            if q.trim().is_empty() {
+                return with(|a| toast(a, "Type a song name first.")).unwrap_or(());
+            }
             let exe = with(|a| a.exe.clone()).flatten();
             let (Some(exe), Some(ui)) = (exe, w.upgrade()) else {
                 return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(());
@@ -227,6 +209,9 @@ fn main() -> Result<(), slint::PlatformError> {
                     with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
                     let st = ui.global::<AppState>();
                     st.set_status(if items.is_empty() { "No results." } else { "" }.into());
+                    if items.is_empty() {
+                        with(|a| toast(a, "No results."));
+                    }
                     st.set_results(ModelRc::new(VecModel::from(items)));
                 });
             });
@@ -261,12 +246,18 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     st.on_load_txt({
         let w = w.clone();
-        move |p| {
-            let Some(ui) = w.upgrade() else { return };
-            let text = read_list(Path::new(p.trim().trim_matches('"')));
-            let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
-            ui.global::<AppState>()
-                .set_status(format!("Added {n} from file").into());
+        move || {
+            let w = w.clone();
+            std::thread::spawn(move || {
+                let Some(p) = system::pick_txt() else { return };
+                let text = read_list(&p);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(ui) = w.upgrade() else { return };
+                    let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
+                    ui.global::<AppState>()
+                        .set_status(format!("Added {n} from file").into());
+                });
+            });
         }
     });
     st.on_drop_files({
@@ -476,7 +467,14 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.global::<AppState>().set_link_text("".into());
                 return;
             }
-            let Some(exe) = exe else { return };
+            let Some(exe) = exe else {
+                with(|a| toast(a, "yt-dlp was not found."));
+                return;
+            };
+            if chans.is_empty() {
+                with(|a| toast(a, "Paste a channel link, then press Channels to follow it."));
+                return;
+            }
             ui.global::<AppState>()
                 .set_status(format!("Checking {} channels...", chans.len()).into());
             let w = w.clone();

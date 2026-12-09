@@ -2,12 +2,12 @@
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Card } from "components.slint";
 import { Toast } from "rows.slint";
-import { AppState, JobItem, HistItem, BadgeItem, PresetItem, ResultItem } from "state.slint";
+import { AppState, JobItem, HistItem, PresetItem, ResultItem } from "state.slint";
 import { HomeScreen } from "home.slint";
 import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
 import { HistoryScreen } from "history.slint";
-export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem }
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
