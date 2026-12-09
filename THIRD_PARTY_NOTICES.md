@@ -8,7 +8,7 @@ MediaGrab uses and ships the work of other people. This file credits them.
 | Name | Used for | License | Link |
 |---|---|---|---|
 | yt-dlp | Downloads media. Bundled as `yt-dlp.exe`. | The Unlicense | https://github.com/yt-dlp/yt-dlp |
-| FFmpeg | Converts and merges media. Bundled as `ffmpeg.exe` from the BtbN FFmpeg-Builds n8.1 release. | LGPL 3 or later (the build uses `--enable-version3`) | https://ffmpeg.org/download.html and https://github.com/BtbN/FFmpeg-Builds |
+| FFmpeg | Converts and merges media. Bundled as `ffmpeg.exe` from the BtbN FFmpeg-Builds n8.1 release (FFmpeg n8.1.4-6-gb017be31ff, built 2026-12-08). | LGPL 3 or later (the build uses `--enable-version3`) | https://ffmpeg.org/download.html and https://github.com/BtbN/FFmpeg-Builds |
 | Slint | GUI toolkit. | See `docs/legal/licenses.md` | https://slint.dev |
 | Phosphor Icons | Interface icons. | MIT (`assets/icons/LICENSE-phosphor.txt`) | https://phosphoricons.com |
 | lrclib.net | Synced lyrics service. Used at runtime. | Service. See its site for terms. | https://lrclib.net |

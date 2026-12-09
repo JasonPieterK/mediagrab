@@ -1,6 +1,6 @@
 ; MediaGrab installer. Per-user. No admin rights.
 ; Run from the repo root: makensis installer/mediagrab.nsi
-; Code signing: REPLACE_ME_CODESIGN_CERT (sign dist/MediaGrab-Setup.exe after the build)
+; Code signing: see scripts\build-installer.ps1 and docs\legal\code-signing.md
 Unicode true
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
@@ -75,7 +75,8 @@ Section "Install"
   SetOutPath "$INSTDIR\licenses"
   File "licenses\MIT.txt"
   File "licenses\THIRD_PARTY_NOTICES.txt"
-  File "licenses\ffmpeg-LGPL-2.1.txt"
+  File "licenses\ffmpeg-LGPL-3.0.txt"
+  File "licenses\ffmpeg-GPL-3.0.txt"
   File "licenses\yt-dlp-Unlicense.txt"
   SetOutPath "$INSTDIR"
 
@@ -120,7 +121,8 @@ Section "Uninstall"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\licenses\MIT.txt"
   Delete "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
-  Delete "$INSTDIR\licenses\ffmpeg-LGPL-2.1.txt"
+  Delete "$INSTDIR\licenses\ffmpeg-LGPL-3.0.txt"
+  Delete "$INSTDIR\licenses\ffmpeg-GPL-3.0.txt"
   Delete "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
   RMDir "$INSTDIR\licenses"
   Delete "$INSTDIR\Uninstall.exe"
