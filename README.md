@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  🌐 <a href="https://jasonpieterk.github.io/mediagrab/">Website</a> · <a href="https://github.com/JasonPieterK/mediagrab/releases/latest">Download</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/JasonPieterK/mediagrab/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/JasonPieterK/mediagrab?color=2383E2"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-2383E2">
   <img alt="Built with Rust" src="https://img.shields.io/badge/built%20with-Rust-orange">

@@ -11,5 +11,6 @@
 | [legal/licenses.md](legal/licenses.md) | Licenses of the app and its parts. Open items. |
 | [legal/code-signing.md](legal/code-signing.md) | How to sign the installer. Options and steps. |
 | [mockups/index.html](mockups/index.html) | Browser mockups of the screens. Open in a browser. |
+| `site/` (repo root) | Source of the GitHub Pages website. |
 
 Credits for other people's work are in `THIRD_PARTY_NOTICES.md` in the repo root.
