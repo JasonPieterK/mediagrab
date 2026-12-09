@@ -20,13 +20,17 @@ Slint offers GPLv3 or royalty-free desktop terms. An MIT app needs the royalty-f
 
 - ffmpeg runs as a separate process.
 - Ship the license text and the source offer with the installer.
-- Name the exact build and version in the README when it is set. This is an open item.
+- The source offer in `combined.txt` names the exact build: BtbN FFmpeg-Builds, FFmpeg n8.1.4-6-gb017be31ff, built 2026-12-08. Update it when the bundled build changes.
 - Check the configure flags for each release.
 
 ## Installer files
 
 `installer/licenses/` holds the texts that the installer shows.
-The license page shows the MIT text first, then the FFmpeg LGPL text, then the yt-dlp Unlicense text. This is `combined.txt`.
-The installer also copies `MIT.txt` and `THIRD_PARTY_NOTICES.txt` to `licenses\` in the install folder.
+The license page shows the MIT text first, then the FFmpeg source offer, the LGPL 3 text, and the GPL 3 text, then the yt-dlp Unlicense text. This is `combined.txt`.
+The installer also copies `MIT.txt`, `THIRD_PARTY_NOTICES.txt`, `ffmpeg-LGPL-3.0.txt`, `ffmpeg-GPL-3.0.txt`, and `yt-dlp-Unlicense.txt` to `licenses\` in the install folder.
 The root files `LICENSE` and `THIRD_PARTY_NOTICES.md` are the sources for these copies. Update both when one changes.
-Replace the ffmpeg file with the full LGPL text before release.
+The full LGPL 3 and GPL 3 texts ship. LGPL 3 incorporates GPL 3.
+
+## Code signing
+
+See [code-signing.md](code-signing.md).

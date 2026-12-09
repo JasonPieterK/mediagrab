@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 
 $YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
 $YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'
-# LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
+# LGPL build only (LGPL 3 or later, built with --enable-version3). Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
 $FfmpegUrl     = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip'
 $FfmpegSumsUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256'
 
@@ -27,11 +27,28 @@ function Test-Sum($File, $SumsUrl, $Name) {
   $got = (Get-FileHash $File -Algorithm SHA256).Hash.ToLower()
   if ($want -ne $got) { throw "Checksum failed for $Name" }
 }
-
+# Optional signing. Set MEDIAGRAB_SIGN_THUMBPRINT to the SHA-1 thumbprint of a cert in the user cert store.
+$SignThumb = $env:MEDIAGRAB_SIGN_THUMBPRINT
+function Find-SignTool {
+  $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+    Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+  if (-not $st) { throw 'MEDIAGRAB_SIGN_THUMBPRINT is set but signtool.exe was not found. Install the Windows SDK.' }
+  $st.FullName
+}
+function Sign-File($File) {
+  & $script:SignTool sign /sha1 $SignThumb /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d MediaGrab $File
+  if ($LASTEXITCODE) { throw "signtool sign failed for $File" }
+}
 try {
   Write-Host 'Build release exe'
   cargo build --release -p mediagrab
   if ($LASTEXITCODE) { throw 'cargo build failed' }
+
+  if ($SignThumb) {
+    $script:SignTool = Find-SignTool
+    Write-Host 'Sign mediagrab.exe'
+    Sign-File (Join-Path $Root 'target\release\mediagrab.exe')
+  } else { Write-Host 'Not code signed (set MEDIAGRAB_SIGN_THUMBPRINT to sign).' }
 
   if (-not (Test-Path "$Bin\yt-dlp.exe")) {
     Write-Host "Download yt-dlp: $YtdlpUrl"
@@ -50,6 +67,12 @@ try {
   Write-Host 'Build installer'
   makensis installer\mediagrab.nsi
   if ($LASTEXITCODE) { throw 'makensis failed' }
+  if ($SignThumb) {
+    Write-Host 'Sign installer'
+    Sign-File (Join-Path $Root 'dist\MediaGrab-Setup.exe')
+    & $script:SignTool verify /pa (Join-Path $Root 'dist\MediaGrab-Setup.exe')
+    if ($LASTEXITCODE) { throw 'signtool verify failed' }
+  }
   Write-Host 'Done: dist\MediaGrab-Setup.exe'
 } finally {
   Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
