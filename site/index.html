@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaGrab: download audio and video on Windows</title>
+<meta name="description" content="MediaGrab is a free, open source Windows app. Paste a link, pick a format, done. yt-dlp and ffmpeg are inside. No Python.">
+<meta name="theme-color" content="#191919">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MediaGrab: download audio and video on Windows">
+<meta property="og:description" content="Paste a link, pick a format, done. A free, open source Windows app with yt-dlp and ffmpeg inside.">
+<meta property="og:image" content="https://jasonpieterk.github.io/mediagrab/assets/download-dark.png">
+<meta property="og:url" content="https://jasonpieterk.github.io/mediagrab/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MediaGrab: download audio and video on Windows">
+<meta name="twitter:description" content="Paste a link, pick a format, done. A free, open source Windows app with yt-dlp and ffmpeg inside.">
+<meta name="twitter:image" content="https://jasonpieterk.github.io/mediagrab/assets/download-dark.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+<script src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top"><img src="assets/icon.png" width="28" height="28" alt="">MediaGrab</a>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#screens">Screens</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li><a href="https://github.com/JasonPieterK/mediagrab">GitHub</a></li>
+    </ul>
+    <a class="nav-dl" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="hero-sun" aria-hidden="true"><div class="hero-sun-core"></div></div>
+  <div class="hero-grain" aria-hidden="true"></div>
+  <div class="hero-veil" aria-hidden="true"></div>
+
+  <div class="hero-copy">
+    <p class="hero-pill">Free and open source · MIT</p>
+    <h1>Download audio and video from any link</h1>
+    <p class="hero-sub">MediaGrab is a Windows app. Paste a link, pick a format, done. yt-dlp and ffmpeg are inside. No Python.</p>
+    <div class="hero-actions">
+      <a class="btn btn-light" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download for Windows</a>
+      <a class="btn btn-dark" href="https://github.com/JasonPieterK/mediagrab">View on GitHub</a>
+    </div>
+    <p class="hero-note">Windows 10 and 11 · no admin rights</p>
+  </div>
+
+  <div class="work" id="viewer">
+    <div class="tabs" role="tablist" aria-label="App screens">
+      <button class="tab" role="tab" id="tab-0" aria-selected="true" aria-controls="stage" tabindex="0" data-index="0"><span class="tab-swap">Download</span></button>
+      <button class="tab" role="tab" id="tab-1" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="1"><span class="tab-swap">Queue</span></button>
+      <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="2"><span class="tab-swap">Options</span></button>
+      <button class="tab" role="tab" id="tab-3" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="3"><span class="tab-swap">History</span></button>
+      <button class="tab" role="tab" id="tab-4" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="4"><span class="tab-swap">Light</span></button>
+    </div>
+    <div class="stage" id="stage" role="tabpanel" aria-labelledby="tab-0" data-dir="next">
+      <figure class="shot" data-state="on"><img src="assets/download-dark.png" width="1086" height="753" alt="MediaGrab download screen with a link box, format chips and a queue, dark theme"></figure>
+      <figure class="shot"><img src="assets/queue-dark.png" width="1086" height="753" alt="MediaGrab queue screen listing downloads in progress, dark theme"></figure>
+      <figure class="shot"><img src="assets/options-dark.png" width="1086" height="753" alt="MediaGrab options screen with trim, parallel downloads and speed limit, dark theme"></figure>
+      <figure class="shot"><img src="assets/history-dark.png" width="1086" height="753" alt="MediaGrab history screen with past downloads, dark theme"></figure>
+      <figure class="shot"><img src="assets/download-light.png" width="1086" height="753" alt="MediaGrab download screen, light theme"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2 class="rise">How it works</h2>
+    <ol class="steps">
+      <li class="card rise">
+        <div class="crop crop-icon"><img src="assets/icon.png" width="256" height="256" alt="MediaGrab app icon" loading="lazy"></div>
+        <p class="step-n">1</p>
+        <h3>Install</h3>
+        <p>Run MediaGrab-Setup.exe from the latest release. No admin rights. yt-dlp and ffmpeg come with it.</p>
+      </li>
+      <li class="card rise">
+        <div class="crop"><img class="c2" src="assets/download-dark.png" width="1086" height="753" alt="The link box and add buttons in MediaGrab" loading="lazy"></div>
+        <p class="step-n">2</p>
+        <h3>Paste a link or drop a list</h3>
+        <p>Paste links, drop a .txt file with one link per line, or type a song name to search.</p>
+      </li>
+      <li class="card rise">
+        <div class="crop"><img class="c3" src="assets/download-dark.png" width="1086" height="753" alt="Format chips for MP3, MP4, FLAC and more in MediaGrab" loading="lazy"></div>
+        <p class="step-n">3</p>
+        <h3>Pick MP3 or MP4</h3>
+        <p>Choose a format and a quality, then press Start. Files land in your folder.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" id="features">
+  <div class="wrap">
+    <h2 class="rise">Everything a download needs</h2>
+    <div class="bento">
+      <article class="card rise s3"><span class="ic" style="--i:url(assets/icons/music-note.svg)"></span><h3>Formats</h3><p>MP3, MP4, FLAC, M4A, WAV, OPUS and GIF clips.</p></article>
+      <article class="card rise s3"><span class="ic" style="--i:url(assets/icons/link.svg)"></span><h3>Many ways to add</h3><p>Paste links, drop a .txt list, or type a song name to search.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/clipboard.svg)"></span><h3>Clipboard watch</h3><p>Copied links join the queue by themselves.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/playlist.svg)"></span><h3>Playlists</h3><p>Pick items before the download starts.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/qr-code.svg)"></span><h3>Phone share</h3><p>Send a file to your phone with a QR code.</p></article>
+      <article class="card rise s4"><span class="ic" style="--i:url(assets/icons/scissors.svg)"></span><h3>Power tools</h3><p>Trim, parallel downloads, speed limit, SponsorBlock, chapter split and audio normalize.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/bookmark-simple.svg)"></span><h3>Presets and channels</h3><p>Save your settings. Watch channels for new uploads.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/files.svg)"></span><h3>Clean files</h3><p>Embed thumbnail, metadata and subtitles. Clean titles. Nine naming modes. Sort into folders.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/microphone-stage.svg)"></span><h3>Lyrics</h3><p>Synced .lrc files from lrclib.net.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/speaker-high.svg)"></span><h3>When done</h3><p>A toast, a chime, or shutdown at the end of the queue.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/sun.svg)"></span><h3>Themes</h3><p>Dark and light.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/pause.svg)"></span><h3>Control</h3><p>Pause, resume and cancel. Update yt-dlp from inside the app.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/chart-bar.svg)"></span><h3>History</h3><p>The last 200 files, stats, and CSV export.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="screens">
+  <div class="wrap">
+    <h2 class="rise">Dark and light</h2>
+    <div class="pair">
+      <figure class="card shotcard rise"><img src="assets/history-dark.png" width="1086" height="753" alt="MediaGrab history screen, dark theme" loading="lazy"></figure>
+      <figure class="card shotcard rise"><img src="assets/history-light.png" width="1086" height="753" alt="MediaGrab history screen, light theme" loading="lazy"></figure>
+    </div>
+    <p class="note rise">Sample data.</p>
+  </div>
+</section>
+
+<section class="sec" id="install">
+  <div class="wrap">
+    <div class="card install rise">
+      <div>
+        <h2>Install MediaGrab</h2>
+        <ol class="install-steps">
+          <li>Get <code>MediaGrab-Setup.exe</code> from the latest release.</li>
+          <li>Run it. No admin rights are needed.</li>
+          <li>Start MediaGrab from the Start menu or the desktop.</li>
+        </ol>
+      </div>
+      <div class="install-side">
+        <a class="btn btn-accent" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download for Windows</a>
+        <p class="warn"><span class="ic" style="--i:url(assets/icons/shield-check.svg)"></span>The installer is not code signed yet. Windows SmartScreen can show a warning.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap narrow">
+    <h2 class="rise">Questions</h2>
+    <div class="faq rise">
+      <details><summary>Why does Windows SmartScreen warn me?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>The installer is not code signed yet. SmartScreen can show a warning for files it does not know. The source code is public, so you can read it or build the installer yourself.</p></details>
+      <details><summary>Where does MediaGrab keep my data?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>Settings and history are in <code>%APPDATA%\yt_grab\data.json</code>. The uninstaller keeps this folder unless you tick the box.</p></details>
+      <details><summary>Do I need to install yt-dlp or ffmpeg?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>No. The installer includes both. The bundled ffmpeg is an LGPL build. You can update yt-dlp from inside the app.</p></details>
+      <details><summary>Which sites work?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>The sites that yt-dlp supports. MediaGrab does the downloading through yt-dlp.</p></details>
+      <details><summary>What may I download?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><p>Download only content that you have the right to download.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot-wrap">
+  <div class="foot">
+    <div class="fs-glow" aria-hidden="true"></div>
+    <div class="foot-inner">
+      <a class="brand" href="#top"><img src="assets/icon.png" width="28" height="28" alt="">MediaGrab</a>
+      <ul class="foot-links">
+        <li><a href="https://github.com/JasonPieterK/mediagrab">GitHub</a></li>
+        <li><a href="https://github.com/JasonPieterK/mediagrab/releases">Releases</a></li>
+        <li><a href="https://github.com/JasonPieterK/mediagrab/blob/main/LICENSE">MIT License</a></li>
+        <li><a href="https://github.com/JasonPieterK/mediagrab/blob/main/THIRD_PARTY_NOTICES.md">Credits</a></li>
+      </ul>
+      <p class="copy">Copyright (c) 2026 Jason Pieter Kusumajaya</p>
+      <p class="copy">Icons: Phosphor Icons (MIT).</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
