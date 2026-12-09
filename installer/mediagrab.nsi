@@ -1,4 +1,4 @@
-; MediaGrab installer. Per-user. No admin rights.
+﻿; MediaGrab installer. Per-user. No admin rights.
 ; Run from the repo root: makensis installer/mediagrab.nsi
 ; Code signing: REPLACE_ME_CODESIGN_CERT (sign dist/MediaGrab-Setup.exe after the build)
 Unicode true
@@ -7,8 +7,8 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APPNAME   "MediaGrab"
-!define PUBLISHER "REPLACE_ME_PUBLISHER_NAME"
-!define APPGUID   "REPLACE_ME_APP_ID_GUID"
+!define PUBLISHER "Jason Pieter Kusumajaya"
+!define APPGUID   "{62397F65-C888-4E29-A317-C1ABAEE9D5A7}"
 !ifndef VERSION
   !define VERSION "0.1.0"
 !endif

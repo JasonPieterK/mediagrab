@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
 $YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'
 # LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/decisions.md D4.
-$FfmpegUrl     = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-7.1.zip'
+$FfmpegUrl     = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip'
 $FfmpegSumsUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256'
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -14,7 +14,12 @@ $Tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
 New-Item -ItemType Directory -Force $Bin, $Tmp | Out-Null
 
 function Test-Sum($File, $SumsUrl, $Name) {
-  try { $sums = (Invoke-WebRequest $SumsUrl -UseBasicParsing).Content -split "`n" }
+  # Content is byte[] when the server sends application/octet-stream. Decode it first.
+  try {
+    $raw = (Invoke-WebRequest $SumsUrl -UseBasicParsing).Content
+    if ($raw -is [byte[]]) { $raw = [Text.Encoding]::UTF8.GetString($raw) }
+    $sums = $raw -split "`n"
+  }
   catch { Write-Warning "No checksum file for $Name. Not verified."; return }
   $line = $sums | Where-Object { $_ -like "*$Name*" } | Select-Object -First 1
   if (-not $line) { throw "No checksum entry for $Name" }
