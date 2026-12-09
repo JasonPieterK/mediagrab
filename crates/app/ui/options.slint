@@ -1,0 +1,102 @@
+// Options screen: every option from the spec, naming, presets and look.
+import { Theme } from "theme.slint";
+import { Icon, Button, IconButton, Chip, Segmented, Card, Reveal, SwitchRow, Field, OptRow } from "components.slint";
+import { Screen, Head, H2 } from "screen.slint";
+import { AppState } from "state.slint";
+
+export component OptionsScreen inherits Screen {
+    private property <[string]> naming-a: ["Like YouTube", "Song only", "Artist - Song", "Song - Artist", "Channel - Title"];
+    private property <[string]> naming-b: ["01 - Title", "Date - Title", "Title [id]", "Safe filenames"];
+    private property <[string]> limits: ["Off", "2 MB/s", "5 MB/s"];
+    private property <[string]> cookies: ["None", "Chrome", "Edge", "Firefox"];
+    private property <[string]> sorts: ["Off", "Channel", "Format"];
+    private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean"];
+
+    Reveal { on: root.on; i: 0;
+        Head { title: "Options"; lead: "Every setting applies to the next download.";
+            Button { text: "Save preset"; icon: "plus"; clicked => { AppState.save-preset(); } }
+        }
+    }
+    Reveal { on: root.on; i: 1;
+        Card { VerticalLayout {
+            OptRow { icon: "scissors"; title: "Trim"; sub: "Download only 1:05 to 2:30";
+                Field { width: 140px; placeholder: "1:05-2:30"; text <=> AppState.o-trim; edited => { AppState.opts-changed(); } } }
+            SwitchRow { icon: "playlist"; title: "Playlist"; sub: "Download the full list, not one item"; checked <=> AppState.o-playlist; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "subtitles"; title: "Read titles first"; sub: "Show playlist titles before the download"; checked <=> AppState.o-preview; toggled => { AppState.opts-changed(); } }
+            OptRow { icon: "speedometer"; title: "Parallel downloads"; sub: "Jobs that run at once";
+                HorizontalLayout { spacing: Theme.s2;
+                    IconButton { icon: "caret-down"; clicked => { AppState.o-parallel = Math.max(1, AppState.o-parallel - 1); AppState.opts-changed(); } }
+                    Text { text: AppState.o-parallel; color: Theme.text; font-size: Theme.fs; font-weight: 600; width: 28px; horizontal-alignment: center; vertical-alignment: center; }
+                    IconButton { icon: "plus"; clicked => { AppState.o-parallel = Math.min(8, AppState.o-parallel + 1); AppState.opts-changed(); } }
+                } }
+            OptRow { icon: "timer"; title: "Speed limit"; sub: "Cap the download rate";
+                Segmented { items: limits; seg-w: 76px; current <=> AppState.o-limit; selected => { AppState.opts-changed(); } } }
+            SwitchRow { icon: "shield-check"; title: "SponsorBlock"; sub: "Remove sponsor and intro segments"; checked <=> AppState.o-sponsor; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "arrows-split"; title: "Split chapters"; sub: "One file for each chapter"; checked <=> AppState.o-chapters; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "waveform"; title: "Normalize volume"; sub: "Target -16 LUFS"; checked <=> AppState.o-normalize; toggled => { AppState.opts-changed(); } }
+        } }
+    }
+    Reveal { on: root.on; i: 2;
+        Card { VerticalLayout {
+            SwitchRow { icon: "image"; title: "Extras"; sub: "Thumbnail, metadata, subtitles"; checked <=> AppState.o-extras; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "note-pencil"; title: "Clean titles"; sub: "Remove \"Official Video\" and \"4K\""; checked <=> AppState.o-clean; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "microphone-stage"; title: "Synced lyrics"; sub: "Save a .lrc file next to each song"; checked <=> AppState.o-lyrics; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "bookmark-simple"; title: "Skip known files"; sub: "Use the archive for each format"; checked <=> AppState.o-dedupe; toggled => { AppState.opts-changed(); } }
+            OptRow { icon: "browser"; title: "Cookies from browser"; sub: "Use the login of one browser";
+                Segmented { items: cookies; seg-w: 72px; current <=> AppState.o-cookies; selected => { AppState.opts-changed(); } } }
+            OptRow { icon: "folder-open"; title: "Sort into folders"; sub: "By channel or by format";
+                Segmented { items: sorts; seg-w: 72px; current <=> AppState.o-sort; selected => { AppState.opts-changed(); } } }
+        } }
+    }
+    Reveal { on: root.on; i: 3;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "NAMING"; }
+            VerticalLayout { spacing: Theme.s2;
+                HorizontalLayout { spacing: Theme.s2; alignment: start;
+                    for nm[n] in naming-a: Chip { text: nm; selected: AppState.o-naming == n; clicked => { AppState.o-naming = n; AppState.opts-changed(); } }
+                }
+                HorizontalLayout { spacing: Theme.s2; alignment: start;
+                    for nm[n] in naming-b: Chip { text: nm; selected: AppState.o-naming == n + 5; clicked => { AppState.o-naming = n + 5; AppState.opts-changed(); } }
+                }
+            }
+        }
+    }
+    Reveal { on: root.on; i: 4;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "PRESETS"; }
+            Card { VerticalLayout {
+                if AppState.presets.length == 0: Rectangle { height: 48px; Text { text: "No presets yet. Save one with the button above."; color: Theme.muted; font-size: Theme.fs; } }
+                for p[n] in AppState.presets: Rectangle {
+                    height: 56px;
+                    background: AppState.flash-preset == n ? Theme.blue-b : transparent;
+                    animate background { duration: Theme.d(600ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s3; spacing: Theme.s2;
+                        VerticalLayout { alignment: center;
+                            Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
+                            Text { text: p.desc; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+                        }
+                        VerticalLayout { alignment: center; IconButton { icon: "download-simple"; clicked => { AppState.load-preset(n); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "trash"; danger: true; clicked => { AppState.delete-preset(n); } } }
+                    }
+                }
+            } }
+        }
+    }
+    Reveal { on: root.on; i: 5;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "FOLDER AND LOOK"; }
+            Card { VerticalLayout {
+                OptRow { icon: "folder-open"; title: "Output folder"; sub: "Where files go";
+                    HorizontalLayout { spacing: Theme.s2;
+                        Field { width: 280px; text <=> AppState.o-dest; edited => { AppState.opts-changed(); } }
+                        IconButton { icon: "caret-right"; clicked => { AppState.open-dest(); } }
+                    } }
+                OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
+                    Segmented { items: themes; seg-w: 68px; current: Theme.idx; selected(i) => { AppState.theme-changed(i); } } }
+                SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
+                OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
+                    Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }
+            } }
+        }
+    }
+}

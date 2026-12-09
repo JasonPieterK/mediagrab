@@ -1,0 +1,150 @@
+// MediaGrab window: sidebar, screens, toast and share dialog.
+import { Theme } from "theme.slint";
+import { Icon, IconButton, Button, Card } from "components.slint";
+import { Toast } from "rows.slint";
+import { AppState, JobItem, HistItem, BadgeItem, PresetItem, ResultItem } from "state.slint";
+import { HomeScreen } from "home.slint";
+import { OptionsScreen } from "options.slint";
+import { ProgressScreen } from "progress.slint";
+import { HistoryScreen } from "history.slint";
+export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem }
+
+component NavItem inherits Rectangle {
+    in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
+    callback clicked();
+    height: 36px; border-radius: Theme.r2;
+    transform-scale: ta.pressed ? Theme.press : 1.0;
+    animate transform-scale { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    HorizontalLayout {
+        padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s3;
+        VerticalLayout { alignment: center; Icon { name: icon; tint: on || ta.has-hover ? Theme.text : Theme.gray; } }
+        Text {
+            text: root.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center;
+            color: on || ta.has-hover ? Theme.text : Theme.gray;
+            animate color { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        }
+        Rectangle { }
+        Text { text: count; color: Theme.muted; font-size: Theme.fs-small; vertical-alignment: center; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component MainWindow inherits Window {
+    title: "MediaGrab";
+    min-width: 960px; min-height: 640px; preferred-width: 1100px; preferred-height: 720px;
+    icon: @image-url("../../../assets/icon.png");
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    // 0 shown, 1 leaving, 2 hidden before enter (motions 1 and 2)
+    private property <int> phase: 0;
+    private property <int> shown: AppState.page;
+    private property <[string]> labels: ["Download", "Options", "Queue", "History"];
+    private property <[string]> icons: ["house", "sliders", "queue", "clock-counter-clockwise"];
+    public function go(n: int) {
+        if n == AppState.page { return; }
+        AppState.page = n; phase = 1; leave.running = true;
+    }
+    leave := Timer { interval: Theme.d(140ms) + 10ms; running: false; triggered => { shown = AppState.page; phase = 2; self.running = false; enter.running = true; } }
+    enter := Timer { interval: 30ms; running: false; triggered => { phase = 0; self.running = false; } }
+
+    Timer {
+        interval: 16ms; running: Theme.blend < 1;
+        triggered => { Theme.blend = Theme.reduce ? 1 : Math.min(1, Theme.blend + 16 / 260); }
+    }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 216px; background: Theme.hover;
+            animate background { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+            VerticalLayout {
+                padding: Theme.s3; padding-top: Theme.s4; spacing: Theme.s5;
+                HorizontalLayout {
+                    spacing: Theme.s3; padding-left: Theme.s2; height: 28px;
+                    Image { source: @image-url("../../../assets/icon.png"); width: 28px; height: 28px; }
+                    Text { text: "MediaGrab"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                }
+                Rectangle {
+                    height: 4 * 38px;
+                    Rectangle {
+                        // Motion 3: marker slides to the new item.
+                        y: AppState.page * 38px; height: 36px; border-radius: Theme.r2;
+                        background: Theme.bg; border-width: 1px; border-color: Theme.line;
+                        animate y { duration: Theme.d(320ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+                    }
+                    for l[n] in labels: NavItem {
+                        y: n * 38px; icon: icons[n]; text: l; on: AppState.page == n;
+                        count: n == 2 && AppState.jobs.length > 0 ? AppState.jobs.length : "";
+                        clicked => { go(n); }
+                    }
+                }
+                Rectangle { }
+                HorizontalLayout {
+                    spacing: Theme.s2; alignment: space-between;
+                    IconButton { icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
+                    // Motion 8: sun and moon turn and fade.
+                    Rectangle {
+                        width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
+                        animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                        Icon { name: "sun"; x: 8px; y: 8px; opacity: Theme.idx == 1 ? 0 : 1;
+                            rot: Theme.idx == 1 && !Theme.reduce ? -60deg : 0deg;
+                            sc: Theme.idx == 1 && !Theme.reduce ? 0.6 : 1.0;
+                            animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                            animate rot { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                            animate sc { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); } }
+                        Icon { name: "moon"; x: 8px; y: 8px; opacity: Theme.idx == 1 ? 1 : 0;
+                            rot: Theme.idx == 1 || Theme.reduce ? 0deg : 60deg;
+                            sc: Theme.idx == 1 || Theme.reduce ? 1.0 : 0.6;
+                            animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                            animate rot { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                            animate sc { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); } }
+                        tb := TouchArea { clicked => { AppState.theme-changed(mod(Theme.idx + 1, 4)); } }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            clip: true;
+            Rectangle {
+                width: parent.width; height: parent.height;
+                opacity: phase == 0 ? 1 : 0;
+                x: phase == 1 && !Theme.reduce ? -6px : 0px;
+                y: phase == 2 ? Theme.shift : 0px;
+                animate opacity { duration: phase == 1 ? Theme.d(140ms) : phase == 0 ? Theme.d(320ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate x { duration: phase == 1 ? Theme.d(140ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate y { duration: phase == 0 ? Theme.d(320ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                if shown == 0: HomeScreen { on: phase != 2; }
+                if shown == 1: OptionsScreen { on: phase != 2; }
+                if shown == 2: ProgressScreen { on: phase != 2; }
+                if shown == 3: HistoryScreen { on: phase != 2; }
+            }
+        }
+    }
+
+    Toast {
+        text: AppState.toast; on: AppState.toast-on;
+        x: parent.width - self.width - Theme.s5;
+        y: parent.height - self.height - Theme.s5 + (AppState.toast-on ? 0px : (Theme.reduce ? 0px : 16px));
+        animate y { duration: Theme.d(320ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+    }
+
+    if AppState.share-open: Rectangle {
+        background: #00000080;
+        TouchArea { clicked => { AppState.close-share(); } }
+        Rectangle {
+            width: 340px; height: 440px; background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+            VerticalLayout {
+                padding: Theme.s5; spacing: Theme.s3; alignment: center;
+                Text { text: "Phone share"; color: Theme.text; font-size: 18px; font-weight: 700; horizontal-alignment: center; }
+                Text { text: "Scan on the same Wi-Fi. The link works until you close this."; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; horizontal-alignment: center; }
+                Rectangle { height: 220px; background: #ffffff; border-radius: Theme.r2;
+                    Image { source: AppState.qr; image-rendering: pixelated; width: 204px; height: 204px; }
+                }
+                Text { text: AppState.share-url; color: Theme.text; font-size: Theme.fs-small; wrap: word-wrap; horizontal-alignment: center; }
+                Button { text: "Close"; primary: true; clicked => { AppState.close-share(); } }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "mediagrab"
+version = "0.1.0"
+edition = "2021"
+authors = ["REPLACE_ME_PUBLISHER_NAME"]
+publish = false
+description = "mediagrab: native Windows GUI for downloading audio and video with yt-dlp."
+
+[[bin]]
+name = "mediagrab"
+path = "src/main.rs"
+
+[dependencies]
+mediagrab-core = { path = "../core" }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software"] }
+arboard = { version = "3", default-features = false }
+serde_json = "1"
+
+[build-dependencies]
+slint-build = "1.19"
+
+winresource = "0.1"

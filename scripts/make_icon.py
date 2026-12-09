@@ -1,0 +1,38 @@
+"""Render assets/icon.ico from the shapes in assets/logo/app.svg (PIL only)."""
+import math
+from PIL import Image, ImageDraw
+
+S = 1024  # draw size, 4 px per svg unit
+K = S / 256
+DX, DY, W = -14, 4, 26
+
+
+def arc(cx, cy, r, steps=40):
+    return [(cx + r * math.cos(math.pi + math.pi * i / steps), cy + r * math.sin(math.pi + math.pi * i / steps)) for i in range(steps + 1)]
+
+
+def strokes():
+    left = [(60, 192), (60, 108)] + arc(94, 108, 34) + [(128, 192)]
+    right = arc(162, 108, 34) + [(196, 168)]
+    head = [(168, 140), (196, 168), (224, 140)]
+    return [left, right, head]
+
+
+def render():
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * K, fill=(35, 131, 226, 255))
+    r = W * K / 2
+    for pts in strokes():
+        p = [((x + DX) * K, (y + DY) * K) for x, y in pts]
+        d.line(p, fill="white", width=int(W * K))
+        for x, y in p[:1] + p[-1:] + p[1:-1:6]:
+            d.ellipse([x - r, y - r, x + r, y + r], fill="white")
+    return img
+
+
+if __name__ == "__main__":
+    big = render()
+    sizes = [(16, 16), (32, 32), (48, 48), (256, 256)]
+    big.resize((256, 256), Image.LANCZOS).save("assets/icon.ico", sizes=sizes)
+    big.resize((256, 256), Image.LANCZOS).save("assets/icon.png")

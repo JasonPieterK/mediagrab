@@ -1,0 +1,399 @@
+//! yt-dlp command building. Port of `engine.py:build_cmd`.
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+pub const PROGRESS: &str = "download:P|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.speed)s";
+pub const CLEAN_TITLE: &str = r"(?i)\s*[\(\[][^\)\]]*(?:official|lyric|audio|video|visuali[sz]er|\bmv\b|\bhd\b|\bhq\b|4k)[^\)\]]*[\)\]]";
+pub const SPLIT_TITLE: &str = r"title:(?P<artist>.+?)\s+[-–—]\s+(?P<song>.+)";
+const ARTIST: &str = "%(artist,channel,uploader|Unknown)s";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Mp3,
+    M4a,
+    Flac,
+    Wav,
+    Opus,
+    Mp4,
+    Gif,
+}
+
+impl Mode {
+    pub const AUDIO: [Mode; 5] = [Mode::Mp3, Mode::M4a, Mode::Flac, Mode::Wav, Mode::Opus];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Mp3 => "mp3",
+            Mode::M4a => "m4a",
+            Mode::Flac => "flac",
+            Mode::Wav => "wav",
+            Mode::Opus => "opus",
+            Mode::Mp4 => "mp4",
+            Mode::Gif => "gif",
+        }
+    }
+    pub fn is_audio(self) -> bool {
+        Self::AUDIO.contains(&self)
+    }
+}
+
+/// User options. Field names match `data.json` `opts`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Opts {
+    pub playlist: bool,
+    pub extras: bool,
+    pub dedupe: bool,
+    pub clean: bool,
+    pub sponsor: bool,
+    pub chapters: bool,
+    pub lyrics: bool,
+    pub normalize: bool,
+    pub sort: String,
+    pub cookies: String,
+    pub dest: String,
+    pub parallel: u32,
+    pub limit: String,
+    pub naming: String,
+    pub preview: bool,
+    pub trim: String,
+    pub shutdown: bool,
+}
+
+impl Default for Opts {
+    fn default() -> Self {
+        Opts {
+            playlist: false,
+            extras: false,
+            dedupe: true,
+            clean: false,
+            sponsor: false,
+            chapters: false,
+            lyrics: false,
+            normalize: false,
+            sort: String::new(),
+            cookies: String::new(),
+            dest: String::new(),
+            parallel: 3,
+            limit: String::new(),
+            naming: "youtube".into(),
+            preview: false,
+            trim: String::new(),
+            shutdown: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub opts: Opts,
+    pub mode: Mode,
+    pub out_dir: String,
+    pub quality: String,
+    pub archive: String,
+    /// Playlist items per URL, for example "1,3-5".
+    pub items: HashMap<String, String>,
+}
+
+/// (key, label, output template, splits "Artist - Song" titles, extra flags)
+pub fn naming(key: &str) -> (&'static str, String, bool, &'static [&'static str]) {
+    let song = "%(song,title)s";
+    match key {
+        "song" => ("Song only", song.into(), true, &[]),
+        "artist_song" => ("Artist - Song", format!("{ARTIST} - {song}"), true, &[]),
+        "song_artist" => ("Song - Artist", format!("{song} - {ARTIST}"), true, &[]),
+        "channel_title" => (
+            "Channel - Title",
+            "%(channel,uploader|Unknown)s - %(title)s".into(),
+            false,
+            &[],
+        ),
+        "numbered" => (
+            "01 - Title",
+            "%(playlist_index&{} - |)s%(title)s".into(),
+            false,
+            &[],
+        ),
+        "date_title" => (
+            "Date - Title",
+            "%(upload_date>%Y-%m-%d)s - %(title)s".into(),
+            false,
+            &[],
+        ),
+        "title_id" => ("Title [id]", "%(title)s [%(id)s]".into(), false, &[]),
+        "safe" => (
+            "Safe filenames",
+            "%(title)s".into(),
+            false,
+            &["--restrict-filenames"],
+        ),
+        _ => ("Like YouTube", "%(title)s".into(), false, &[]),
+    }
+}
+
+pub fn is_playlist(url: &str) -> bool {
+    url.contains("list=") || url.contains("/playlist")
+}
+
+pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String> {
+    let o = &cfg.opts;
+    let mode = cfg.mode;
+    let folder = match o.sort.as_str() {
+        "channel" => "%(channel,uploader|Unknown)s/".to_string(),
+        "format" => format!("{}/", mode.as_str().to_uppercase()),
+        _ => String::new(),
+    };
+    let (_, name, splits, name_flags) = naming(&o.naming);
+    let mut c: Vec<String> = Vec::new();
+    let mut add = |xs: &[&str]| c.extend(xs.iter().map(|s| s.to_string()));
+    add(&[
+        exe,
+        "--newline",
+        "--progress",
+        "--color",
+        "never",
+        "--no-warnings",
+        "-N",
+        "8",
+        "--http-chunk-size",
+        "10M",
+        "--retries",
+        "10",
+        "--fragment-retries",
+        "10",
+        "--extractor-retries",
+        "3",
+        if o.playlist {
+            "--yes-playlist"
+        } else {
+            "--no-playlist"
+        },
+        "-P",
+        &cfg.out_dir,
+        "-o",
+        &format!("{folder}{name}.%(ext)s"),
+    ]);
+    add(name_flags);
+    add(&[
+        "--print",
+        "before_dl:T|%(playlist_index|)s|%(n_entries|)s|%(title)s",
+        "--print",
+        "after_move:F|%(webpage_url)s|%(filepath)s|%(title)s",
+        "--progress-template",
+        PROGRESS,
+    ]);
+    if mode.is_audio() {
+        add(&["-x", "--audio-format", mode.as_str()]);
+        if mode == Mode::Mp3 {
+            add(&[
+                "--audio-quality",
+                if cfg.quality.is_empty() {
+                    "0"
+                } else {
+                    &cfg.quality
+                },
+            ]);
+        }
+        if o.normalize {
+            add(&[
+                "--postprocessor-args",
+                "ExtractAudio:-af loudnorm=I=-16:TP=-1.5:LRA=11",
+            ]);
+        }
+        if o.extras && mode != Mode::Wav {
+            add(&[
+                "--embed-thumbnail",
+                "--embed-metadata",
+                "--convert-thumbnails",
+                "jpg",
+            ]);
+        }
+    } else if mode == Mode::Gif {
+        add(&[
+            "-f",
+            "bv*[height<=360]/b[height<=360]/b",
+            "--recode-video",
+            "gif",
+            "--postprocessor-args",
+            "VideoConvertor:-vf fps=12,scale=320:-1:flags=lanczos",
+        ]);
+    } else {
+        let q = &cfg.quality;
+        let f = if q.is_empty() {
+            "bv*+ba/b".to_string()
+        } else {
+            format!("bv*[height<={q}]+ba/b[height<={q}]")
+        };
+        add(&[
+            "-f",
+            &f,
+            "-S",
+            "ext:mp4:m4a",
+            "--merge-output-format",
+            "mp4",
+        ]);
+        if o.extras {
+            add(&[
+                "--write-subs",
+                "--sub-langs",
+                "en.*",
+                "--embed-subs",
+                "--embed-thumbnail",
+                "--convert-thumbnails",
+                "jpg",
+            ]);
+        }
+    }
+    if !o.trim.is_empty() {
+        add(&[
+            "--download-sections",
+            &format!("*{}", o.trim),
+            "--force-keyframes-at-cuts",
+        ]);
+    }
+    if !o.limit.is_empty() {
+        add(&["--limit-rate", &o.limit]);
+    }
+    if !o.cookies.is_empty() {
+        add(&["--cookies-from-browser", &o.cookies]);
+    }
+    if o.sponsor {
+        add(&["--sponsorblock-remove", "sponsor,selfpromo,intro,outro"]);
+    }
+    if o.chapters {
+        add(&[
+            "--split-chapters",
+            "-o",
+            &format!("chapter:{folder}%(title)s - %(section_number)02d %(section_title)s.%(ext)s"),
+        ]);
+    }
+    if o.clean || splits {
+        add(&["--replace-in-metadata", "title", CLEAN_TITLE, ""]);
+    }
+    if splits {
+        add(&["--parse-metadata", SPLIT_TITLE]);
+    }
+    if o.dedupe && !force {
+        add(&["--download-archive", &cfg.archive]);
+    }
+    if let Some(items) = cfg.items.get(url).filter(|s| !s.is_empty()) {
+        add(&["--playlist-items", items]);
+    }
+    c.push(url.to_string());
+    c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg(mode: Mode) -> Config {
+        Config {
+            opts: Opts::default(),
+            mode,
+            out_dir: "D".into(),
+            quality: String::new(),
+            archive: "A.txt".into(),
+            items: HashMap::new(),
+        }
+    }
+    fn has(c: &[String], pair: &[&str]) -> bool {
+        c.windows(pair.len())
+            .any(|w| w.iter().zip(pair).all(|(a, b)| a == b))
+    }
+
+    #[test]
+    fn mp3_default() {
+        let c = build_cmd("yt", "U", &cfg(Mode::Mp3), false);
+        assert_eq!(c[0], "yt");
+        assert_eq!(c.last().unwrap(), "U");
+        assert!(has(
+            &c,
+            &["-x", "--audio-format", "mp3", "--audio-quality", "0"]
+        ));
+        assert!(has(&c, &["-o", "%(title)s.%(ext)s"]));
+        assert!(has(&c, &["--no-playlist"]));
+        assert!(has(&c, &["--download-archive", "A.txt"]));
+    }
+    #[test]
+    fn mp4_quality() {
+        let mut g = cfg(Mode::Mp4);
+        g.quality = "720".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(
+            &c,
+            &[
+                "-f",
+                "bv*[height<=720]+ba/b[height<=720]",
+                "-S",
+                "ext:mp4:m4a"
+            ]
+        ));
+        g.quality.clear();
+        assert!(has(&build_cmd("yt", "U", &g, false), &["-f", "bv*+ba/b"]));
+    }
+    #[test]
+    fn gif_trim_chapters_sort() {
+        let mut g = cfg(Mode::Gif);
+        g.opts.trim = "1:05-2:30".into();
+        g.opts.chapters = true;
+        g.opts.sort = "format".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(&c, &["--recode-video", "gif"]));
+        assert!(has(
+            &c,
+            &[
+                "--download-sections",
+                "*1:05-2:30",
+                "--force-keyframes-at-cuts"
+            ]
+        ));
+        assert!(has(
+            &c,
+            &[
+                "-o",
+                "chapter:GIF/%(title)s - %(section_number)02d %(section_title)s.%(ext)s"
+            ]
+        ));
+        assert!(has(&c, &["-o", "GIF/%(title)s.%(ext)s"]));
+    }
+    #[test]
+    fn naming_split_and_safe() {
+        let mut g = cfg(Mode::Mp3);
+        g.opts.naming = "artist_song".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(
+            &c,
+            &[
+                "--replace-in-metadata",
+                "title",
+                CLEAN_TITLE,
+                "",
+                "--parse-metadata",
+                SPLIT_TITLE
+            ]
+        ));
+        g.opts.naming = "safe".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(&c, &["--restrict-filenames"]));
+        assert!(!has(&c, &["--parse-metadata"]));
+    }
+    #[test]
+    fn dedupe_force_and_items() {
+        let mut g = cfg(Mode::Mp3);
+        g.items.insert("U".into(), "1,3".into());
+        assert!(!has(
+            &build_cmd("yt", "U", &g, true),
+            &["--download-archive"]
+        ));
+        assert!(has(
+            &build_cmd("yt", "U", &g, true),
+            &["--playlist-items", "1,3"]
+        ));
+    }
+    #[test]
+    fn playlist_detect() {
+        assert!(is_playlist("https://x/watch?v=1&list=2"));
+        assert!(is_playlist("https://x/playlist?x"));
+        assert!(!is_playlist("https://x/watch?v=1"));
+    }
+}

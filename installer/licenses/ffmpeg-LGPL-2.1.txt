@@ -1,0 +1,8 @@
+ffmpeg is licensed under the GNU Lesser General Public License (LGPL), version 2.1 or later.
+
+MediaGrab ships an LGPL build of ffmpeg. It runs as a separate program.
+Full license text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+ffmpeg source code: https://ffmpeg.org/download.html
+You can ask for the exact source of the shipped build at the project page.
+
+[Replace this file with the full LGPL 2.1 text and the source offer of the chosen build before release.]

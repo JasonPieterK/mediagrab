@@ -1,0 +1,257 @@
+//! yt-dlp helpers: find the executable, search, metadata, playlists, channel latest, update.
+use std::io::Read;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SearchRow {
+    pub url: String,
+    pub dur: String,
+    pub channel: String,
+    pub title: String,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Meta {
+    pub id: String,
+    pub title: String,
+    pub channel: String,
+    pub seconds: f64,
+    pub dur: String,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item {
+    pub url: String,
+    pub title: String,
+}
+
+const NAME: &str = if cfg!(windows) {
+    "yt-dlp.exe"
+} else {
+    "yt-dlp"
+};
+
+/// Bundled next to the app first, then PATH, then WinGet.
+pub fn find_exe() -> Option<PathBuf> {
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join(NAME)));
+    let on_path = std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .map(|d| d.join(NAME));
+    let winget = std::env::var_os("LOCALAPPDATA")
+        .map(|l| PathBuf::from(l).join("Microsoft/WinGet/Packages"))
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("yt-dlp.yt-dlp"))
+        .map(|e| e.path().join(NAME));
+    bundled
+        .into_iter()
+        .chain(on_path)
+        .chain(winget)
+        .find(|p| p.is_file())
+}
+
+/// Run a program and return stdout. Empty string on error or timeout.
+fn run_prog(prog: &str, args: &[&str], secs: u64) -> String {
+    let mut c = Command::new(prog);
+    c.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+    let Ok(mut child) = c.spawn() else {
+        return String::new();
+    };
+    let Some(mut out) = child.stdout.take() else {
+        return String::new();
+    };
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = out.read_to_end(&mut buf);
+        let _ = tx.send(buf);
+    });
+    match rx.recv_timeout(Duration::from_secs(secs)) {
+        Ok(buf) => {
+            let _ = child.wait();
+            String::from_utf8_lossy(&buf).into_owned()
+        }
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            String::new()
+        }
+    }
+}
+
+fn run(exe: &str, args: &[&str], secs: u64) -> String {
+    let mut a = vec!["--no-warnings"];
+    a.extend(args);
+    run_prog(exe, &a, secs)
+}
+
+fn watch(id: &str) -> String {
+    format!("https://www.youtube.com/watch?v={id}")
+}
+
+pub fn parse_search(out: &str) -> Vec<SearchRow> {
+    out.lines()
+        .filter_map(|l| {
+            let p: Vec<&str> = l.split('\t').collect();
+            (p.len() == 4).then(|| SearchRow {
+                url: watch(p[0]),
+                dur: p[1].into(),
+                channel: p[2].into(),
+                title: p[3].into(),
+            })
+        })
+        .collect()
+}
+
+pub fn parse_meta(out: &str) -> Option<Meta> {
+    let p: Vec<&str> = out.trim().split('\t').collect();
+    (p.len() == 5).then(|| Meta {
+        id: p[0].into(),
+        title: p[1].into(),
+        channel: p[2].into(),
+        seconds: p[3].parse().unwrap_or(0.0),
+        dur: p[4].into(),
+    })
+}
+
+pub fn parse_items(out: &str) -> Vec<Item> {
+    out.lines()
+        .filter_map(|l| {
+            l.split_once('\t').map(|(i, t)| Item {
+                url: watch(i),
+                title: t.into(),
+            })
+        })
+        .collect()
+}
+
+pub fn search(exe: &str, query: &str, count: u32) -> Vec<SearchRow> {
+    let q = format!("ytsearch{count}:{query}");
+    parse_search(&run(
+        exe,
+        &[
+            "--flat-playlist",
+            "--print",
+            "%(id)s\t%(duration_string)s\t%(channel)s\t%(title)s",
+            &q,
+        ],
+        60,
+    ))
+}
+
+pub fn meta(exe: &str, url: &str) -> Option<Meta> {
+    parse_meta(&run(
+        exe,
+        &[
+            "--no-playlist",
+            "--skip-download",
+            "--print",
+            "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(duration_string)s",
+            url,
+        ],
+        45,
+    ))
+}
+
+pub fn playlist_titles(exe: &str, url: &str) -> Vec<String> {
+    run(
+        exe,
+        &[
+            "--flat-playlist",
+            "--yes-playlist",
+            "--print",
+            "%(playlist_index)s\t%(title)s",
+            url,
+        ],
+        90,
+    )
+    .lines()
+    .filter_map(|l| l.split_once('\t').map(|(_, t)| t.to_string()))
+    .collect()
+}
+
+pub fn channel_latest(exe: &str, url: &str, count: u32) -> Vec<Item> {
+    let n = count.to_string();
+    parse_items(&run(
+        exe,
+        &[
+            "--flat-playlist",
+            "--playlist-end",
+            &n,
+            "--print",
+            "%(id)s\t%(title)s",
+            url,
+        ],
+        90,
+    ))
+}
+
+/// Empty on error.
+pub fn thumbnail_bytes(video_id: &str) -> Vec<u8> {
+    let url = format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg");
+    let get = || -> Result<Vec<u8>, ureq::Error> {
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(8)))
+            .build()
+            .into();
+        agent
+            .get(&url)
+            .header("User-Agent", "yt-grab")
+            .call()?
+            .body_mut()
+            .read_to_vec()
+    };
+    get().unwrap_or_default()
+}
+
+/// Try the yt-dlp updater, then winget. Returns a one-line result.
+pub fn update_ytdlp(exe: &str) -> String {
+    let out = run(exe, &["-U"], 120);
+    let last = out.trim().lines().last().unwrap_or("").to_string();
+    let low = last.to_lowercase();
+    if !last.is_empty() && !low.contains("error") && !low.contains("unable") {
+        return last;
+    }
+    let w = run_prog(
+        "winget",
+        &[
+            "upgrade",
+            "--id",
+            "yt-dlp.yt-dlp",
+            "-e",
+            "--accept-source-agreements",
+            "--accept-package-agreements",
+        ],
+        300,
+    );
+    w.lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty() && !l.chars().all(|c| "-\\|/ ".contains(c)))
+        .map(String::from)
+        .unwrap_or_else(|| "Update failed. Try: winget upgrade yt-dlp.yt-dlp".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn parsers() {
+        let r = parse_search("abc\t3:00\tCh\tSong\nbad line\n");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].url, "https://www.youtube.com/watch?v=abc");
+        assert_eq!(parse_meta("i\tT\tC\t90.0\t1:30\n").unwrap().seconds, 90.0);
+        assert!(parse_meta("x\ty").is_none());
+        assert_eq!(parse_items("i1\tA\ni2\tB").len(), 2);
+    }
+}

@@ -1,0 +1,59 @@
+// Shared data types and the one global the screens and Rust talk through.
+export struct JobItem {
+    title: string, sub: string, pos: string, pct: float, speed: string, eta: string,
+    err: string, icon: string,
+    // queued, running, paused, done, error
+    state: string,
+    // false for the first tick, so the row grows in (motion 23)
+    opened: bool,
+    removing: bool,
+}
+export struct HistItem { title: string, fmt: string, date: string, size: string, path: string }
+export struct BadgeItem { name: string, icon: string, unlocked: bool }
+export struct PresetItem { name: string, desc: string }
+export struct ResultItem { title: string, sub: string }
+
+export global AppState {
+    // 0 home, 1 options, 2 progress, 3 history
+    in-out property <int> page: 0;
+    in-out property <string> link-text;
+    in-out property <int> mode: 0;
+    in-out property <int> quality: 1;
+    in-out property <bool> clip-watch: false;
+    in-out property <[JobItem]> jobs;
+    in-out property <[ResultItem]> results;
+    in-out property <string> status;
+    in-out property <bool> running: false;
+    in-out property <bool> updating: false;
+    in property <int> n-running;
+    in property <int> n-paused;
+    in property <int> n-failed;
+    // options
+    in-out property <bool> o-playlist; in-out property <bool> o-extras; in-out property <bool> o-dedupe: true;
+    in-out property <bool> o-clean; in-out property <bool> o-sponsor; in-out property <bool> o-chapters;
+    in-out property <bool> o-lyrics; in-out property <bool> o-normalize; in-out property <bool> o-shutdown;
+    in-out property <bool> o-preview;
+    in-out property <string> o-trim; in-out property <string> o-dest;
+    in-out property <int> o-parallel: 3; in-out property <int> o-limit; in-out property <int> o-cookies;
+    in-out property <int> o-sort; in-out property <int> o-naming; in-out property <int> o-chime: 0;
+    in-out property <[PresetItem]> presets;
+    in-out property <int> flash-preset: -1;
+    // history
+    in-out property <[HistItem]> hist;
+    in-out property <[BadgeItem]> badges;
+    in-out property <int> st-files; in-out property <float> st-gb; in-out property <int> st-streak; in-out property <int> st-lists;
+    in-out property <string> tip;
+    // share dialog
+    in-out property <bool> share-open: false;
+    in-out property <string> share-url;
+    in-out property <image> qr;
+    // toast
+    in-out property <string> toast: "";
+    in-out property <bool> toast-on: false;
+
+    callback add-link(); callback paste(); callback search(string); callback pick-result(int);
+    callback load-txt(string); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
+    callback pause-all(); callback cancel-all(); callback save-preset(); callback load-preset(int); callback delete-preset(int);
+    callback export-csv(); callback share(); callback close-share(); callback update-ytdlp(); callback open-path(string);
+    callback open-dest(); callback channels(); callback opts-changed(); callback theme-changed(int); callback open-hist(); callback play-chime();
+}

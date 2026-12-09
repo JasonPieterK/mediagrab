@@ -1,0 +1,129 @@
+; MediaGrab installer. Per-user. No admin rights.
+; Run from the repo root: makensis installer/mediagrab.nsi
+; Code signing: REPLACE_ME_CODESIGN_CERT (sign dist/MediaGrab-Setup.exe after the build)
+Unicode true
+!include "MUI2.nsh"
+!include "nsDialogs.nsh"
+!include "LogicLib.nsh"
+
+!define APPNAME   "MediaGrab"
+!define PUBLISHER "REPLACE_ME_PUBLISHER_NAME"
+!define APPGUID   "REPLACE_ME_APP_ID_GUID"
+!ifndef VERSION
+  !define VERSION "0.1.0"
+!endif
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPGUID}"
+
+; Paths are relative to this script (installer/).
+!define EXE_SRC   "..\target\release\mediagrab.exe"
+!define EXE_SRC2  "..\target\x86_64-pc-windows-gnu\release\mediagrab.exe"
+!define BIN_DIR   "..\dist\bin"
+
+Name "${APPNAME}"
+OutFile "..\dist\MediaGrab-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
+InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "${APPNAME} ${VERSION}"
+
+!define MUI_ICON "..\assets\icon.ico"
+!define MUI_UNICON "..\assets\icon.ico"
+!define MUI_ABORTWARNING
+
+!insertmacro MUI_PAGE_LICENSE "licenses\combined.txt"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\mediagrab.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Run ${APPNAME}"
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.DataPage un.DataPageLeave
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+; Build-time checks with clear messages.
+!if /FileExists "${EXE_SRC}"
+  !define EXE_USE "${EXE_SRC}"
+!else if /FileExists "${EXE_SRC2}"
+  !define EXE_USE "${EXE_SRC2}"
+!else
+  !error "mediagrab.exe not found. Run: cargo build --release -p mediagrab (or scripts/build-installer.sh)."
+!endif
+!if /FileExists "${BIN_DIR}\yt-dlp.exe"
+!else
+  !error "dist\bin\yt-dlp.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
+!endif
+!if /FileExists "${BIN_DIR}\ffmpeg.exe"
+!else
+  !error "dist\bin\ffmpeg.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
+!endif
+
+Section "Install"
+  SetOutPath "$INSTDIR"
+  ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
+  ; So all three files go in the same folder.
+  File "${EXE_USE}"
+  File "${BIN_DIR}\yt-dlp.exe"
+  File "${BIN_DIR}\ffmpeg.exe"
+  File "..\assets\icon.ico"
+  SetOutPath "$INSTDIR\licenses"
+  File "licenses\ffmpeg-LGPL-2.1.txt"
+  File "licenses\yt-dlp-Unlicense.txt"
+  SetOutPath "$INSTDIR"
+
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\mediagrab.exe" "" "$INSTDIR\icon.ico"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\mediagrab.exe" "" "$INSTDIR\icon.ico"
+
+  WriteRegStr HKCU "Software\${APPNAME}" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTKEY}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKCU "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\icon.ico"
+  WriteRegStr HKCU "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
+SectionEnd
+
+; Custom uninstall page: option to delete user data.
+Var DelData
+Var DelDataBox
+
+Function un.DataPage
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateLabel} 0 0 100% 24u "Your settings and history are in %APPDATA%\yt_grab. They stay by default."
+  Pop $0
+  ${NSD_CreateCheckbox} 0 30u 100% 12u "Also delete my settings and history"
+  Pop $DelDataBox
+  nsDialogs::Show
+FunctionEnd
+Function un.DataPageLeave
+  ${NSD_GetState} $DelDataBox $DelData
+FunctionEnd
+
+Section "Uninstall"
+  Delete "$INSTDIR\mediagrab.exe"
+  Delete "$INSTDIR\yt-dlp.exe"
+  Delete "$INSTDIR\ffmpeg.exe"
+  Delete "$INSTDIR\icon.ico"
+  Delete "$INSTDIR\licenses\ffmpeg-LGPL-2.1.txt"
+  Delete "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
+  RMDir "$INSTDIR\licenses"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+  RMDir "$SMPROGRAMS\${APPNAME}"
+  Delete "$DESKTOP\${APPNAME}.lnk"
+  DeleteRegKey HKCU "${UNINSTKEY}"
+  DeleteRegKey HKCU "Software\${APPNAME}"
+  ${If} $DelData == ${BST_CHECKED}
+    RMDir /r "$APPDATA\yt_grab"
+  ${EndIf}
+SectionEnd

@@ -1,0 +1,100 @@
+// History screen: stats, tip, badges and the file table.
+import { Theme } from "theme.slint";
+import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
+import { Screen, Head, H2 } from "screen.slint";
+import { AppState } from "state.slint";
+
+component Stat inherits LiftCard {
+    in property <string> icon; in property <string> label; in property <string> value;
+    height: 88px;
+    VerticalLayout { padding: Theme.s4; spacing: Theme.s1;
+        HorizontalLayout { spacing: Theme.s2;
+            VerticalLayout { alignment: center; Icon { name: icon; size: 16px; tint: Theme.gray; } }
+            Text { text: label; color: Theme.gray; font-size: Theme.fs-small; }
+        }
+        Text { text: value; color: Theme.text; font-size: Theme.fs-h1; font-weight: 700; }
+    }
+}
+
+export component HistoryScreen inherits Screen {
+    // Motion 33: numbers count up over 700 ms with an ease-out cubic. The page opens with `on` false.
+    private property <float> e: root.on ? 1.0 : 0.0;
+    animate e { duration: Theme.d(700ms); easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+
+    Reveal { on: root.on; i: 0;
+        Head { title: "History"; lead: "The last 200 files.";
+            Button { text: "Phone share"; icon: "qr-code"; clicked => { AppState.share(); } }
+            Button { text: "Export CSV"; icon: "export"; clicked => { AppState.export-csv(); } }
+        }
+    }
+    Reveal { on: root.on; i: 1;
+        HorizontalLayout { spacing: Theme.s3;
+            Stat { icon: "files"; label: "Files saved"; value: Math.round(AppState.st-files * e); }
+            Stat { icon: "hard-drives"; label: "Saved (GB)"; value: Math.round(AppState.st-gb * e * 10) / 10; }
+            Stat { icon: "flame"; label: "Day streak"; value: Math.round(AppState.st-streak * e); }
+            Stat { icon: "playlist"; label: "Playlists"; value: Math.round(AppState.st-lists * e); }
+        }
+    }
+    Reveal { on: root.on; i: 2;
+        Card { fill: Theme.blue-b; border-color: transparent;
+            HorizontalLayout { padding: Theme.s4; spacing: Theme.s3;
+                Icon { name: "lightbulb"; tint: Theme.blue-f; y: 2px; }
+                Text { text: AppState.tip; color: Theme.text; font-size: Theme.fs; wrap: word-wrap; }
+            }
+        }
+    }
+    Reveal { on: root.on; i: 3;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "BADGES"; }
+            GridLayout { spacing: Theme.s3;
+                for b[n] in AppState.badges: Card {
+                    row: floor(n / 3); col: mod(n, 3); height: 64px;
+                    bta := TouchArea { }
+                    HorizontalLayout { padding: Theme.s3; padding-left: Theme.s4; spacing: Theme.s3;
+                        Rectangle {
+                            width: 44px; height: 44px; border-radius: 22px;
+                            background: b.unlocked ? Theme.blue-b : Theme.hover;
+                            transform-scale: b.unlocked && bta.has-hover && !Theme.reduce ? 1.1 : 1.0;
+                            transform-rotation: b.unlocked && bta.has-hover && !Theme.reduce ? -6deg : 0deg;
+                            animate transform-scale { duration: Theme.d(320ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+                            animate transform-rotation { duration: Theme.d(320ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+                            Icon { name: b.icon; size: 22px; x: 11px; y: 11px; tint: b.unlocked ? Theme.blue-f : Theme.muted; }
+                        }
+                        VerticalLayout { alignment: center;
+                            Text { text: b.name; color: b.unlocked ? Theme.text : Theme.muted; font-size: Theme.fs; font-weight: 500; }
+                            Text { text: b.unlocked ? "Unlocked" : "Locked"; color: Theme.gray; font-size: Theme.fs-small; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Reveal { on: root.on; i: 4;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "RECENT FILES"; }
+            Card { VerticalLayout {
+                HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; height: 32px; spacing: Theme.s3;
+                    Text { text: "Title"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: "Format"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 64px; }
+                    Text { text: "Date"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
+                    Text { text: "Size"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
+                    Rectangle { width: 28px; }
+                }
+                if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
+                for h in AppState.hist: Rectangle {
+                    height: 48px; background: rta.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    rta := TouchArea { }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                        Text { text: h.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        VerticalLayout { width: 64px; alignment: center; Pill { text: h.fmt; kind: h.fmt == "MP3" || h.fmt == "MP4" ? "blue" : "gray"; width: 52px; } }
+                        Text { text: h.date; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
+                        Text { text: h.size; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
+                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
+                    }
+                }
+            } }
+        }
+    }
+}
