@@ -153,18 +153,24 @@ pub fn parse_items(out: &str) -> Vec<Item> {
         .collect()
 }
 
-pub fn search(exe: &str, query: &str, count: u32) -> Vec<SearchRow> {
-    let q = format!("ytsearch{count}:{query}");
-    parse_search(&run(
-        exe,
-        &[
-            "--flat-playlist",
-            "--print",
-            "%(id)s\t%(duration_string)s\t%(channel)s\t%(uploader)s\t%(view_count)s\t%(title)s",
-            &q,
-        ],
-        60,
-    ))
+pub const PAGE: u32 = 8;
+
+/// yt-dlp args for one 1-based page of search results.
+pub fn search_args(query: &str, page: u32) -> Vec<String> {
+    let page = page.max(1);
+    vec![
+        "--flat-playlist".into(),
+        "--playlist-items".into(),
+        format!("{}-{}", (page - 1) * PAGE + 1, page * PAGE),
+        "--print".into(),
+        "%(id)s\t%(duration_string)s\t%(channel)s\t%(uploader)s\t%(view_count)s\t%(title)s".into(),
+        format!("ytsearch{}:{query}", page * PAGE),
+    ]
+}
+
+pub fn search(exe: &str, query: &str, page: u32) -> Vec<SearchRow> {
+    let a = search_args(query, page);
+    parse_search(&run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 60))
 }
 
 pub fn meta(exe: &str, url: &str) -> Option<Meta> {
@@ -272,6 +278,14 @@ mod tests {
         assert_eq!(rows[0].views, Some(1_200_000));
         assert_eq!(rows[1].views, None);
     }
+    #[test]
+    fn search_args_page() {
+        let a = search_args("lofi", 2);
+        assert_eq!(a[2], "9-16");
+        assert_eq!(a[5], "ytsearch16:lofi");
+        assert_eq!(search_args("x", 1)[2], "1-8");
+    }
+
     #[test]
     fn parse_search_na_and_views() {
         let r = parse_search("id1\tNA\tNA\tUploader\tNA\tA\ttitle\n");

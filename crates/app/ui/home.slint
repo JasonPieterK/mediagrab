@@ -55,6 +55,8 @@ export component HomeScreen inherits Screen {
                                 if e.text == Key.Escape { AppState.results = []; AppState.sel = -1; return accept; }
                                 if e.text == Key.DownArrow { AppState.sel = Math.min(AppState.sel + 1, AppState.results.length - 1); return accept; }
                                 if e.text == Key.UpArrow { AppState.sel = Math.max(AppState.sel - 1, 0); return accept; }
+                                if e.text == Key.LeftArrow { AppState.search-prev(); return accept; }
+                                if e.text == Key.RightArrow { AppState.search-next(); return accept; }
                                 reject
                             }
                             ContextMenuArea {
@@ -95,6 +97,7 @@ export component HomeScreen inherits Screen {
     if AppState.results.length > 0: Card {
         VerticalLayout {
             for r[n] in AppState.results: Rectangle {
+                opacity: AppState.search-busy ? 0.5 : 1;
                 height: 88px; background: ta.has-hover || AppState.sel == n ? Theme.hover : transparent;
                 accessible-role: list-item;
                 accessible-label: r.title;
@@ -119,6 +122,28 @@ export component HomeScreen inherits Screen {
                         Text { text: r.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; wrap: word-wrap; overflow: elide; max-height: Theme.fs * 2.8; }
                         Text { text: r.views == "" ? r.sub : r.sub + "  ·  " + r.views; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
                     }
+                }
+            }
+            // Pager. Rows stay in place while the next page loads, so the list height does not jump.
+            HorizontalLayout {
+                padding: Theme.s3; padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                Button {
+                    text: "Previous"; ghost: true;
+                    opacity: AppState.search-page > 1 ? 1 : 0.4;
+                    accessible-label: "Previous page";
+                    clicked => { AppState.search-prev(); }
+                }
+                Rectangle { }
+                Text {
+                    text: AppState.search-busy ? "Loading..." : "Page " + AppState.search-page;
+                    color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center;
+                }
+                Rectangle { }
+                Button {
+                    text: "Next"; icon: "caret-right"; ghost: true;
+                    visible: AppState.search-more;
+                    accessible-label: "Next page";
+                    clicked => { AppState.search-next(); }
                 }
             }
         }

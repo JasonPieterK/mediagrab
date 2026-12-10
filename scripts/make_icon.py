@@ -18,11 +18,11 @@ def strokes():
     return [left, right, head]
 
 
-def render(bg=True):
+def render(bg=True, fill=(35, 131, 226, 255)):
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if bg:
-        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * K, fill=(35, 131, 226, 255))
+        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * K, fill=fill)
     r = W * K / 2
     for pts in strokes():
         p = [((x + DX) * K, (y + DY) * K) for x, y in pts]
@@ -38,4 +38,8 @@ if __name__ == "__main__":
     big.resize((256, 256), Image.LANCZOS).save("assets/icon.ico", sizes=sizes)
     big.resize((256, 256), Image.LANCZOS).save("assets/icon.png")
     # White glyph only; the app draws the accent tile behind it.
+    # Window icon per theme; hex values are the `acc` colors in crates/app/ui/theme.slint.
+    for name, hx in [("dark", "2383e2"), ("light", "2383e2"), ("mocha", "d9730d"), ("ocean", "079de3"), ("matcha", "73a15c")]:
+        rgb = tuple(int(hx[i:i + 2], 16) for i in (0, 2, 4))
+        render(fill=rgb + (255,)).resize((64, 64), Image.LANCZOS).save(f"assets/logo/icon-{name}.png")
     render(bg=False).resize((256, 256), Image.LANCZOS).save("assets/logo/glyph.png")

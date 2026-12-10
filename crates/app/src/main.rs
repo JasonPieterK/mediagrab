@@ -186,6 +186,52 @@ fn read_list(p: &Path) -> String {
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
+fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
+    if q.trim().is_empty() {
+        return with(|a| toast(a, "Type a song name first.")).unwrap_or(());
+    }
+    let exe = with(|a| a.exe.clone()).flatten();
+    let (Some(exe), Some(ui)) = (exe, w.upgrade()) else {
+        return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(());
+    };
+    let st = ui.global::<AppState>();
+    st.set_status("Searching...".into());
+    st.set_search_q(q.as_str().into());
+    st.set_search_busy(true);
+    let w = w.clone();
+    std::thread::spawn(move || {
+        let rows = ytdlp::search(&exe, &q, page as u32);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = w.upgrade() else { return };
+            let items: Vec<ResultItem> = rows
+                .iter()
+                .map(|r| ResultItem {
+                    id: r.id.as_str().into(),
+                    title: r.title.as_str().into(),
+                    sub: r.channel.as_str().into(),
+                    dur: r.dur.as_str().into(),
+                    views: r.views.map(ytdlp::views_text).unwrap_or_default().into(),
+                    ..Default::default()
+                })
+                .collect();
+            with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
+            let st = ui.global::<AppState>();
+            st.set_status(if items.is_empty() { "No results." } else { "" }.into());
+            if items.is_empty() {
+                with(|a| toast(a, "No results."));
+            }
+            st.set_sel(-1);
+            st.set_search_busy(false);
+            st.set_search_page(page);
+            st.set_search_more(items.len() as u32 >= ytdlp::PAGE);
+            st.set_results(ModelRc::new(VecModel::from(items)));
+            for (n, r) in rows.into_iter().enumerate() {
+                load_thumb(w.clone(), n, r.id);
+            }
+        });
+    });
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
     let dir = store::data_dir();
@@ -210,6 +256,13 @@ fn main() -> Result<(), slint::PlatformError> {
     refresh_history(&ui, &app);
     APP.with(|a| *a.borrow_mut() = Some(app));
     let st = ui.global::<AppState>();
+    // For scripts/shots/capture.ps1: open on a given page.
+    if let Some(p) = std::env::var("MEDIAGRAB_START_PAGE")
+        .ok()
+        .and_then(|v| v.parse::<i32>().ok())
+    {
+        st.set_page(p.clamp(0, 3));
+    }
     st.set_version(env!("CARGO_PKG_VERSION").into());
     st.on_check_update(|| app::check_app_update(false));
     st.on_install_update(app::install_app_update);
@@ -235,44 +288,34 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     st.on_search({
         let w = w.clone();
-        move |q| {
-            if q.trim().is_empty() {
-                return with(|a| toast(a, "Type a song name first.")).unwrap_or(());
+        move |q| run_search(w.clone(), q.into(), 1)
+    });
+    st.on_search_next({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            let st = ui.global::<AppState>();
+            if st.get_search_more() && !st.get_search_busy() {
+                run_search(
+                    w.clone(),
+                    st.get_search_q().into(),
+                    st.get_search_page() + 1,
+                );
             }
-            let exe = with(|a| a.exe.clone()).flatten();
-            let (Some(exe), Some(ui)) = (exe, w.upgrade()) else {
-                return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(());
-            };
-            ui.global::<AppState>().set_status("Searching...".into());
-            let w = w.clone();
-            std::thread::spawn(move || {
-                let rows = ytdlp::search(&exe, &q, 8);
-                let _ = slint::invoke_from_event_loop(move || {
-                    let Some(ui) = w.upgrade() else { return };
-                    let items: Vec<ResultItem> = rows
-                        .iter()
-                        .map(|r| ResultItem {
-                            id: r.id.as_str().into(),
-                            title: r.title.as_str().into(),
-                            sub: r.channel.as_str().into(),
-                            dur: r.dur.as_str().into(),
-                            views: r.views.map(ytdlp::views_text).unwrap_or_default().into(),
-                            ..Default::default()
-                        })
-                        .collect();
-                    with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
-                    let st = ui.global::<AppState>();
-                    st.set_status(if items.is_empty() { "No results." } else { "" }.into());
-                    if items.is_empty() {
-                        with(|a| toast(a, "No results."));
-                    }
-                    st.set_sel(-1);
-                    st.set_results(ModelRc::new(VecModel::from(items)));
-                    for (n, r) in rows.into_iter().enumerate() {
-                        load_thumb(w.clone(), n, r.id);
-                    }
-                });
-            });
+        }
+    });
+    st.on_search_prev({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            let st = ui.global::<AppState>();
+            if st.get_search_page() > 1 && !st.get_search_busy() {
+                run_search(
+                    w.clone(),
+                    st.get_search_q().into(),
+                    st.get_search_page() - 1,
+                );
+            }
         }
     });
     st.on_pick_result({
@@ -324,7 +367,9 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             let w = w.clone();
             std::thread::spawn(move || {
-                let Some(p) = system::pick_folder() else { return };
+                let Some(p) = system::pick_folder() else {
+                    return;
+                };
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
                     let st = ui.global::<AppState>();

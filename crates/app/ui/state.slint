@@ -25,6 +25,11 @@ export global AppState {
     in-out property <[ResultItem]> results;
     // keyboard highlight in results, -1 = none
     in-out property <int> sel: -1;
+    // search paging: current query, 1-based page, loading, full page returned
+    in-out property <string> search-q;
+    in-out property <int> search-page: 1;
+    in-out property <bool> search-busy: false;
+    in-out property <bool> search-more: false;
     // bumped by Ctrl+V outside a text field; home focuses its input
     in-out property <int> paste-tick;
     in-out property <string> status;
@@ -61,7 +66,7 @@ export global AppState {
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
 
-    callback add-link(); callback paste(); callback search(string); callback pick-result(int);
+    callback add-link(); callback paste(); callback search(string); callback search-next(); callback search-prev(); callback pick-result(int);
     callback load-txt(); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
     callback pause-all(); callback cancel-all(); callback save-preset(); callback load-preset(int); callback delete-preset(int);
     callback export-csv(); callback share(); callback close-share(); callback update-ytdlp(); callback open-path(string);
