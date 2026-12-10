@@ -289,6 +289,7 @@ export component Field inherits Rectangle {
     border-color: inp.has-focus ? Theme.acc : Theme.line;
     animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     ContextMenuArea {
+        width: root.width; height: root.height;
         Menu {
             MenuItem { title: "Cut"; activated => { inp.cut(); } }
             MenuItem { title: "Copy"; activated => { inp.copy(); } }
@@ -297,12 +298,12 @@ export component Field inherits Rectangle {
             MenuItem { title: "Clear"; activated => { root.text = ""; root.edited(""); } }
         }
         inp := TextInput {
-            x: Theme.s3; width: parent.width - 2 * Theme.s3; y: (parent.height - self.height) / 2;
+            x: Theme.s3; width: parent.width - 2 * Theme.s3; height: parent.height; vertical-alignment: center;
             text <=> root.text; font-size: Theme.fs; color: Theme.text; single-line: true;
             edited => { root.edited(self.text); }
         }
     }
-    Text { x: Theme.s3; visible: inp.text == ""; text: placeholder; color: Theme.muted; font-size: Theme.fs; vertical-alignment: center; }
+    Text { x: Theme.s3; height: root.height; visible: inp.text == ""; text: placeholder; color: Theme.muted; font-size: Theme.fs; vertical-alignment: center; }
 }
 
 // One option line: icon, title, hint and a control on the right.
