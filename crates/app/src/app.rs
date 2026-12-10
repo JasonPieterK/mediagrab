@@ -277,7 +277,12 @@ impl App {
             opened: e.seen,
             removing: e.gone.is_some(),
             path: match e.st {
-                St::Done => s.files.first().map(|f| f.path.as_str()).unwrap_or("").into(),
+                St::Done => s
+                    .files
+                    .first()
+                    .map(|f| f.path.as_str())
+                    .unwrap_or("")
+                    .into(),
                 _ => "".into(),
             },
         }

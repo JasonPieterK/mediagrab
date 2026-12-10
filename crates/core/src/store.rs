@@ -81,6 +81,11 @@ impl Default for Data {
 }
 
 pub fn data_dir() -> PathBuf {
+    if let Some(d) = std::env::var_os("MEDIAGRAB_DATA_DIR").filter(|d| !d.is_empty()) {
+        let d = PathBuf::from(d);
+        let _ = std::fs::create_dir_all(&d);
+        return d;
+    }
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| {

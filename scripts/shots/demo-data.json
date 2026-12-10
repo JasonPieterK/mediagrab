@@ -1,0 +1,112 @@
+{
+  "theme": "dark",
+  "chime": "soft",
+  "history": [
+    {
+      "url": "https://example.com/watch/1001",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Sample talk building small tools.mp4",
+      "title": "Sample talk: building small tools",
+      "fmt": "MP4",
+      "date": "2026-12-08",
+      "size": 184000000
+    },
+    {
+      "url": "https://example.com/watch/1002",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Example podcast episode 12.mp3",
+      "title": "Example podcast episode 12",
+      "fmt": "MP3",
+      "date": "2026-12-08",
+      "size": 9700000
+    },
+    {
+      "url": "https://example.com/watch/1003",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Sample lecture notes on color.mp4",
+      "title": "Sample lecture: notes on color",
+      "fmt": "MP4",
+      "date": "2026-12-06",
+      "size": 230000000
+    },
+    {
+      "url": "https://example.com/watch/1004",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Example podcast episode 11.mp3",
+      "title": "Example podcast episode 11",
+      "fmt": "MP3",
+      "date": "2026-12-03",
+      "size": 12300000
+    },
+    {
+      "url": "https://example.com/watch/1005",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Demo clip morning walk in the park.mp4",
+      "title": "Demo clip: morning walk in the park",
+      "fmt": "MP4",
+      "date": "2026-11-29",
+      "size": 276000000
+    },
+    {
+      "url": "https://example.com/watch/1006",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Sample talk writing clear docs.mp3",
+      "title": "Sample talk: writing clear docs",
+      "fmt": "MP3",
+      "date": "2026-11-27",
+      "size": 14900000
+    },
+    {
+      "url": "https://example.com/watch/1007",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Example mix quiet focus hour.mp4",
+      "title": "Example mix: quiet focus hour",
+      "fmt": "MP4",
+      "date": "2026-11-22",
+      "size": 322000000
+    },
+    {
+      "url": "https://example.com/watch/1008",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Demo clip making bread at home.mp3",
+      "title": "Demo clip: making bread at home",
+      "fmt": "MP3",
+      "date": "2026-11-18",
+      "size": 17500000
+    },
+    {
+      "url": "https://example.com/watch/1009",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Example podcast episode 10.mp4",
+      "title": "Example podcast episode 10",
+      "fmt": "MP4",
+      "date": "2026-11-14",
+      "size": 368000000
+    },
+    {
+      "url": "https://example.com/watch/1010",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Sample lecture intro to maps.mp3",
+      "title": "Sample lecture: intro to maps",
+      "fmt": "MP3",
+      "date": "2026-11-09",
+      "size": 20100000
+    },
+    {
+      "url": "https://example.com/watch/1011",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Demo clip bike repair basics.mp4",
+      "title": "Demo clip: bike repair basics",
+      "fmt": "MP4",
+      "date": "2026-11-02",
+      "size": 414000000
+    },
+    {
+      "url": "https://example.com/watch/1012",
+      "path": "C:/Users/Public/Downloads/MediaGrab/Example mix rainy evening.mp3",
+      "title": "Example mix: rainy evening",
+      "fmt": "MP3",
+      "date": "2026-10-28",
+      "size": 22700000
+    }
+  ],
+  "presets": [],
+  "channels": [],
+  "badges": [],
+  "stats": {
+    "files": 12,
+    "bytes": 1891200000,
+    "streak": 3,
+    "last_day": "2026-12-08",
+    "playlists": 1
+  }
+}
