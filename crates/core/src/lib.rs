@@ -7,4 +7,5 @@ pub mod lyrics;
 pub mod share;
 pub mod store;
 pub mod system;
+pub mod update;
 pub mod ytdlp;

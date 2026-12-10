@@ -65,7 +65,8 @@ try {
   }
 
   Write-Host 'Build installer'
-  makensis installer\mediagrab.nsi
+  $Version = (Select-String -Path (Join-Path $Root 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+  makensis "/DVERSION=$Version" installer\mediagrab.nsi
   if ($LASTEXITCODE) { throw 'makensis failed' }
   if ($SignThumb) {
     Write-Host 'Sign installer'

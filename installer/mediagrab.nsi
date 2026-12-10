@@ -10,7 +10,7 @@ Unicode true
 !define PUBLISHER "Jason Pieter Kusumajaya"
 !define APPGUID   "{62397F65-C888-4E29-A317-C1ABAEE9D5A7}"
 !ifndef VERSION
-  !define VERSION "0.1.0"
+  !define VERSION "0.0.0" ; build scripts pass /DVERSION from Cargo.toml
 !endif
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPGUID}"
 
@@ -65,6 +65,10 @@ UninstPage custom un.DataPage un.DataPageLeave
 !endif
 
 Section "Install"
+  ; Close a running copy so the self-update (/S) can replace the exe.
+  nsExec::Exec 'taskkill /IM mediagrab.exe /F'
+  Pop $0
+  Sleep 500
   SetOutPath "$INSTDIR"
   ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
   ; So all three files go in the same folder.
@@ -95,6 +99,10 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
+  ; Silent runs come from the in-app updater: start the new version again.
+  ${If} ${Silent}
+    Exec '"$INSTDIR\mediagrab.exe"'
+  ${EndIf}
 SectionEnd
 
 ; Custom uninstall page: option to delete user data.
