@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  🌐 <a href="https://jasonpieterk.github.io/mediagrab/">Website</a> · <a href="https://github.com/JasonPieterK/mediagrab/releases/latest">Download</a>
+  🌐 <a href="https://jasonpieterk.github.io/mediagrab/">Website</a> · <a href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe">Download</a>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 
 ## ⬇️ Install
 
-1. Get `MediaGrab-Setup.exe` from the [latest release](https://github.com/JasonPieterK/mediagrab/releases/latest).
+1. Get [`MediaGrab-Online-Setup.exe`](https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe). It downloads the latest `MediaGrab-Setup.exe`, checks its SHA-256, and runs it. The full `MediaGrab-Setup.exe` is also on the [latest release](https://github.com/JasonPieterK/mediagrab/releases/latest).
 2. Run it. No admin rights are needed.
 3. Start MediaGrab from the Start menu or the desktop.
 
