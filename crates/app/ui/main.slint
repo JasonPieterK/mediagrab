@@ -93,7 +93,7 @@ export component MainWindow inherits Window {
                 Rectangle { }
                 HorizontalLayout {
                     spacing: Theme.s2; alignment: space-between;
-                    IconButton { icon: "arrow-clockwise"; tip: "Update yt-dlp"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
+                    IconButton { icon: "arrow-clockwise"; tip: "Update yt-dlp"; tip-start: true; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
