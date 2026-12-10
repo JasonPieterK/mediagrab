@@ -49,7 +49,7 @@ The installer includes **yt-dlp** and **ffmpeg**. The installer is not code sign
 | 🔔 **When done** | Toast, chime, or shutdown at the end of the queue |
 | 🌗 **Themes** | Dark and light |
 | ⏯️ **Control** | Pause, resume and cancel. Update yt-dlp from inside the app |
-| 📊 **History** | Last 200 files, stats, and CSV export |
+| 📊 **History** | Every file you downloaded, stats, and CSV export |
 
 ## 🖼️ Screenshots
 

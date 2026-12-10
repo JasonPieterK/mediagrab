@@ -226,7 +226,7 @@ Other files in the same folder: `archive_<mode>.txt` (one per format, used by `-
 
 ### History entry
 
-`history` holds up to 200 entries. The newest entry is first.
+`history` holds every entry, with no limit. The newest entry is first.
 Each entry has these keys (from `Job.files` plus `record()`):
 
 | Key | Type | Source |
