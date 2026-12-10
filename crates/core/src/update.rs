@@ -34,6 +34,11 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 
 /// Ask GitHub for the latest release. `Ok(None)` when there is no newer one.
 pub fn check(current: &str) -> Result<Option<Release>, String> {
+    latest().map(|r| is_newer(&r.version, current).then_some(r))
+}
+
+/// The latest release, with no version compare.
+pub fn latest() -> Result<Release, String> {
     let text = ureq::get(API)
         .header("User-Agent", UA)
         .call()
@@ -43,9 +48,6 @@ pub fn check(current: &str) -> Result<Option<Release>, String> {
         .map_err(|e| e.to_string())?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let tag = v["tag_name"].as_str().ok_or("No tag in release")?;
-    if !is_newer(tag, current) {
-        return Ok(None);
-    }
     let url = |name: &str| {
         v["assets"].as_array().and_then(|a| {
             a.iter()
@@ -53,11 +55,11 @@ pub fn check(current: &str) -> Result<Option<Release>, String> {
                 .and_then(|x| x["browser_download_url"].as_str().map(String::from))
         })
     };
-    Ok(Some(Release {
+    Ok(Release {
         version: tag.trim_start_matches('v').into(),
         exe_url: url(EXE).ok_or("Release has no installer")?,
         sha_url: url(&format!("{EXE}.sha256")).ok_or("Release has no checksum")?,
-    }))
+    })
 }
 
 /// Download the installer to %TEMP% and verify it. `progress` gets percent 0..=100.

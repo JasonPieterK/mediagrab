@@ -2526,6 +2526,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mediagrab-setup"
+version = "0.1.0"
+dependencies = [
+ "mediagrab-core",
+ "slint",
+ "slint-build",
+ "winresource",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
