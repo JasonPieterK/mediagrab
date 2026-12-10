@@ -1,15 +1,17 @@
 // Themes from ui.py THEMES.
 export global Theme {
-    // 0 dark, 1 light, 2 mocha, 3 ocean
+    // 0 dark, 1 light, 2 mocha, 3 ocean, 4 matcha
     in-out property <int> idx: 0;
     in-out property <bool> reduce: false;
     pure public function d(x: duration) -> duration { reduce ? 0ms : x }
-    pure function pick(i: int, a: color, b: color, c: color, e: color) -> color { i == 0 ? a : i == 1 ? b : i == 2 ? c : e }
-    // Motion 7: Rust steps `blend` from 0 to 1 in 260 ms. Slint globals cannot animate.
+    // Color animations restart every frame during a theme fade and fight the blend.
+    pure public function t(x: duration) -> duration { reduce || blend < 1 ? 0ms : x }
+    pure function pick(i: int, a: color, b: color, c: color, e: color, f: color) -> color { i == 0 ? a : i == 1 ? b : i == 2 ? c : i == 3 ? e : f }
+    // Motion 7: Rust steps `blend` from 0 to 1 in 320 ms. Slint globals cannot animate.
     in-out property <int> prev: 0;
     in-out property <float> blend: 1;
-    out property <float> ease: 1 - Math.pow(1 - blend, 3);
-    pure function mx(a: color, b: color, c: color, e: color) -> color { pick(idx, a, b, c, e).mix(pick(prev, a, b, c, e), ease) }
+    out property <float> ease: blend < 0.5 ? 4 * blend * blend * blend : 1 - Math.pow(2 - 2 * blend, 3) / 2;
+    pure function mx(a: color, b: color, c: color, e: color, f: color) -> color { pick(idx, a, b, c, e, f).mix(pick(prev, a, b, c, e, f), ease) }
     out property <length> s1: 4px;
     out property <length> s2: 8px;
     out property <length> s3: 12px;
@@ -27,21 +29,21 @@ export global Theme {
     out property <length> shift: reduce ? 0px : 10px;
     out property <float> press: reduce ? 1.0 : 0.97;
     out property <float> pop: reduce ? 1.0 : 0.94;
-    out property <color> bg: mx(#191919, #ffffff, #1f1b18, #0d1724);
-    out property <color> text: mx(#e8e8e8, #37352f, #e9e0d6, #dce8f5);
-    out property <color> gray: mx(#9b9b9b, #787774, #aa9b8c, #859bb4);
-    out property <color> muted: mx(#696969, #aaaaa8, #786c62, #546880);
-    out property <color> line: mx(#373737, #e9e9e7, #3e3731, #203248);
-    out property <color> hover: mx(#2f2f2f, #f1f1ef, #302a26, #18283c);
-    out property <color> acc: mx(#2383e2, #2383e2, #d9730d, #38bdf8);
-    out property <color> acc-t: mx(#5ba3f5, #2383e2, #ffa344, #7dd3fc);
-    out property <color> blue-b: mx(#1c3250, #d3e5ef, #422c18, #0e3450);
-    out property <color> blue-f: mx(#5ba3f5, #183347, #ffa344, #7dd3fc);
-    out property <color> green-b: mx(#1b3a2c, #dbeddb, #263822, #0e3c38);
-    out property <color> green-f: mx(#4dab9a, #1c3829, #8fc46e, #5eead4);
-    out property <color> red-b: mx(#4a2424, #ffe2dd, #4a2424, #4a1e28);
-    out property <color> red-f: mx(#ff7369, #5d1715, #ff7369, #fb7185);
-    out property <color> gp-b: mx(#373737, #e3e2e0, #3e3731, #203248);
-    out property <color> gp-f: mx(#9b9b9b, #32302c, #aa9b8c, #859bb4);
+    out property <color> bg: mx(#191919, #ffffff, #1f1b18, #0d1724, #171c16);
+    out property <color> text: mx(#e8e8e8, #37352f, #e9e0d6, #dce8f5, #e8e4d4);
+    out property <color> gray: mx(#9b9b9b, #6f6e6b, #aa9b8c, #859bb4, #a2aa96);
+    out property <color> muted: mx(#696969, #959593, #786c62, #546880, #6c7765);
+    out property <color> line: mx(#373737, #e9e9e7, #3e3731, #203248, #2e382b);
+    out property <color> hover: mx(#2f2f2f, #f1f1ef, #302a26, #18283c, #232a21);
+    out property <color> acc: mx(#2383e2, #2383e2, #d9730d, #079de3, #73a15c);
+    out property <color> acc-t: mx(#5ba3f5, #2383e2, #ffa344, #7dd3fc, #a8c98f);
+    out property <color> blue-b: mx(#1c3250, #d3e5ef, #422c18, #0e3450, #24321f);
+    out property <color> blue-f: mx(#5ba3f5, #183347, #ffa344, #7dd3fc, #a8c98f);
+    out property <color> green-b: mx(#1b3a2c, #dbeddb, #263822, #0e3c38, #1f3a26);
+    out property <color> green-f: mx(#4dab9a, #1c3829, #8fc46e, #5eead4, #8fc46e);
+    out property <color> red-b: mx(#4a2424, #ffe2dd, #4a2424, #4a1e28, #4a2424);
+    out property <color> red-f: mx(#ff7369, #5d1715, #ff7369, #fb7185, #ff7369);
+    out property <color> gp-b: mx(#373737, #e3e2e0, #3e3731, #203248, #2e382b);
+    out property <color> gp-f: mx(#9b9b9b, #32302c, #aa9b8c, #859bb4, #a2aa96);
     out property <color> acc-hover: acc.darker(0.12);
 }

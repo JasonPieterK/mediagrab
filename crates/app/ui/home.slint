@@ -35,7 +35,7 @@ export component HomeScreen inherits Screen {
                 Rectangle {
                     border-radius: Theme.r3; border-width: 1px;
                     border-color: inp.has-focus || drop.has-drag ? Theme.acc : transparent;
-                    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 }
                 VerticalLayout {
                     padding: Theme.s4; spacing: Theme.s3;
@@ -100,7 +100,7 @@ export component HomeScreen inherits Screen {
                 accessible-label: r.title;
                 accessible-description: r.sub + " " + r.views + " " + r.dur;
                 accessible-action-default => { AppState.pick-result(n); }
-                animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 Focus { radius: Theme.r2; act => { AppState.pick-result(n); } }
                 ta := TouchArea { clicked => { AppState.pick-result(n); } }
                 HorizontalLayout {

@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { ListView } from "std-widgets.slint";
 
 component Stat inherits LiftCard {
     in property <string> icon; in property <string> label; in property <string> value;
@@ -19,22 +20,24 @@ component Stat inherits LiftCard {
 export component HistoryScreen inherits Screen {
     // Motion 33: numbers count up over 700 ms with an ease-out cubic. The page opens with `on` false.
     private property <float> e: root.on ? 1.0 : 0.0;
+    // The ListView owns scrolling: it fills the page height left under the blocks above, so the outer Screen does not scroll.
+    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px);
     animate e { duration: Theme.d(700ms); easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
 
-    Reveal { on: root.on; i: 0;
-        Head { title: "History"; lead: "The last 200 files.";
+    r0 := Reveal { on: root.on; i: 0;
+        Head { title: "History"; lead: "Every file you downloaded.";
             Button { text: "Phone share"; icon: "qr-code"; clicked => { AppState.share(); } }
             Button { text: "Export CSV"; icon: "export"; clicked => { AppState.export-csv(); } }
         }
     }
-    Reveal { on: root.on; i: 1;
+    r1 := Reveal { on: root.on; i: 1;
         HorizontalLayout { spacing: Theme.s3;
             Stat { icon: "files"; label: "Files saved"; value: Math.round(AppState.st-files * e); }
             Stat { icon: "hard-drives"; label: "Saved (GB)"; value: Math.round(AppState.st-gb * e * 10) / 10; }
             Stat { icon: "playlist"; label: "Playlists"; value: Math.round(AppState.st-lists * e); }
         }
     }
-    Reveal { on: root.on; i: 2;
+    r2 := Reveal { on: root.on; i: 2;
         Card { fill: Theme.blue-b; border-color: transparent;
             HorizontalLayout { padding: Theme.s4; spacing: Theme.s3;
                 VerticalLayout { alignment: center; Icon { name: "lightbulb"; tint: Theme.blue-f; } }
@@ -44,7 +47,7 @@ export component HistoryScreen inherits Screen {
     }
     Reveal { on: root.on; i: 3;
         VerticalLayout { spacing: Theme.s3;
-            H2 { text: "RECENT FILES"; }
+            h2 := H2 { text: "RECENT FILES"; }
             Card { VerticalLayout {
                 HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; height: 32px; spacing: Theme.s3;
                     Text { text: "Title"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
@@ -54,9 +57,10 @@ export component HistoryScreen inherits Screen {
                     Rectangle { width: 28px; }
                 }
                 if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
+                if AppState.hist.length > 0: ListView { height: min(AppState.hist.length * 48px, root.list-h);
                 for h in AppState.hist: Rectangle {
                     height: 48px; background: rta.has-hover ? Theme.hover : transparent;
-                    animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                     rta := TouchArea { }
                     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
@@ -66,7 +70,7 @@ export component HistoryScreen inherits Screen {
                         Text { text: h.size; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
                         VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
                     }
-                }
+                } }
             } }
         }
     }

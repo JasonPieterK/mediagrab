@@ -12,7 +12,7 @@ export component ProgressBar inherits Rectangle {
         x: 0; width: parent.width * Math.max(0, Math.min(1, root.value)); height: parent.height; border-radius: 3px;
         background: root.state == "paused" ? Theme.muted : root.state == "done" ? Theme.green-f : root.state == "error" ? Theme.red-f : Theme.acc;
         animate width { duration: Theme.d(520ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        animate background { duration: Theme.d(240ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate background { duration: Theme.t(240ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     }
 }
 
@@ -57,7 +57,7 @@ export component JobRow inherits Rectangle {
     Rectangle {
         height: root.full;
         background: hov.has-hover ? Theme.hover : transparent;
-        animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         hov := TouchArea { }
         VerticalLayout {

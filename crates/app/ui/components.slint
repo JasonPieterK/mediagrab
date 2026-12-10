@@ -66,9 +66,9 @@ export component Button inherits Rectangle {
     border-color: primary ? Theme.acc : Theme.line;
     background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : transparent);
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate border-color { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     HorizontalLayout {
         padding-left: large ? Theme.s4 : Theme.s3; padding-right: large ? Theme.s4 : Theme.s3; spacing: Theme.s2; alignment: center;
         if root.icon != "": VerticalLayout {
@@ -82,7 +82,7 @@ export component Button inherits Rectangle {
         }
         if root.text != "": Text {
             text: root.text; color: fg; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
-            animate color { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
     Focus { radius: root.border-radius; act => { root.clicked(); } }
@@ -103,7 +103,7 @@ export component IconButton inherits Rectangle {
     background: ta.has-hover ? Theme.hover : transparent;
     opacity: (lit || ta.has-hover) ? 1 : 0.55;
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     animate opacity { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     Icon {
@@ -139,8 +139,8 @@ export component Chip inherits Rectangle {
     border-color: selected ? transparent : Theme.line;
     background: (!selected && ta.has-hover) ? Theme.hover : transparent;
     transform-scale: ta.pressed ? Theme.pop : 1.0;
-    animate background { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
     Rectangle {
         x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: 16px;
@@ -164,7 +164,7 @@ export component Chip inherits Rectangle {
         Text {
             text: root.text; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
             color: selected ? Theme.blue-f : (ta.has-hover ? Theme.text : Theme.gray);
-            animate color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
     Focus { radius: 16px; act => { root.clicked(); } }
@@ -177,7 +177,7 @@ export component Toggle inherits Rectangle {
     callback toggled(bool);
     width: 36px; height: 20px; border-radius: 10px;
     background: checked ? Theme.acc : Theme.gp-b;
-    animate background { duration: Theme.d(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     Rectangle {
         y: 2px; height: 16px; border-radius: 8px; background: #ffffff;
         width: ta.pressed ? 20px : 16px;
@@ -207,7 +207,7 @@ export component Segmented inherits Rectangle {
         Text {
             text: t; font-weight: 500; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center;
             color: current == i ? Theme.text : Theme.gray;
-            animate color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
         TouchArea { clicked => { root.current = i; root.selected(i); } }
     }
@@ -216,8 +216,8 @@ export component Segmented inherits Rectangle {
 export component Card inherits Rectangle {
     in property <color> fill: transparent;
     border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
-    animate border-color { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate background { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     @children
 }
 
@@ -262,7 +262,7 @@ export component SwitchRow inherits Rectangle {
     accessible-action-default => { root.flip(); }
     height: 56px;
     background: ta.has-hover ? Theme.hover : transparent;
-    animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     Focus { radius: 0px; act => { root.flip(); } }
     ta := TouchArea { clicked => { root.flip(); } }
     HorizontalLayout {
@@ -284,7 +284,7 @@ export component Field inherits Rectangle {
     callback edited(string);
     height: 32px; border-radius: Theme.r2; border-width: 1px;
     border-color: inp.has-focus ? Theme.acc : Theme.line;
-    animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     ContextMenuArea {
         Menu {
             MenuItem { title: "Cut"; activated => { inp.cut(); } }

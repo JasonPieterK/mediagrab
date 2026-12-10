@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 #[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const HISTORY_MAX: usize = 200;
 const TIPS: [&str; 10] = [
     "Open the action list on the first screen to see every action.",
     "Turn on clipboard watch. Copy links and they queue themselves.",
@@ -216,7 +215,6 @@ pub fn record_on(
     st.playlists += playlists;
     added.reverse();
     added.append(&mut data.history);
-    added.truncate(HISTORY_MAX);
     data.history = added;
 }
 
@@ -293,12 +291,13 @@ mod tests {
         assert_eq!(d.history[0].fmt, "MP3");
     }
     #[test]
-    fn history_cap_and_order() {
+    fn history_keeps_all_in_order() {
         let mut d = Data::default();
         record_on(&mut d, &f(150), "mp4", 0, 5, |_| 0);
         record_on(&mut d, &f(100), "mp4", 0, 5, |_| 0);
-        assert_eq!(d.history.len(), 200);
+        assert_eq!(d.history.len(), 250);
         assert_eq!(d.history[0].title, "t99");
+        assert_eq!(d.history[249].title, "t0");
         assert_eq!(d.stats.files, 250);
     }
 }
