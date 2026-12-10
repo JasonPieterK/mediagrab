@@ -1,0 +1,47 @@
+// "What's new" overlay, shown once after an update.
+import { Theme } from "theme.slint";
+import { Button } from "components.slint";
+import { AppState } from "state.slint";
+
+export component WhatsNew inherits Rectangle {
+    visible: self.opacity > 0;
+    opacity: AppState.wn-open ? 1 : 0;
+    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    background: #00000080;
+    TouchArea { clicked => { AppState.wn-open = false; } }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { AppState.wn-open = false; return accept; }
+            reject
+        }
+    }
+    changed visible => { if self.visible { fs.focus(); } }
+    card := Rectangle {
+        width: 380px; height: lay.preferred-height;
+        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        accessible-role: groupbox;
+        accessible-label: "What's new in v" + AppState.version;
+        // Swallow clicks so only the backdrop closes the dialog.
+        TouchArea { }
+        lay := VerticalLayout {
+            padding: Theme.s5; spacing: Theme.s3;
+            Text { text: "What's new in v" + AppState.version; color: Theme.text; font-size: 18px; font-weight: 700; }
+            for item in AppState.wn-items: HorizontalLayout {
+                spacing: Theme.s2;
+                Text { text: "•"; color: Theme.acc; vertical-alignment: top; }
+                Text { text: item; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: Theme.s3; padding-top: Theme.s2;
+                link := Text {
+                    text: "See all changes"; color: lta.has-hover ? Theme.acc-hover : Theme.acc; vertical-alignment: center;
+                    accessible-role: button; accessible-label: "See all changes";
+                    accessible-action-default => { AppState.wn-releases(); }
+                    lta := TouchArea { mouse-cursor: pointer; clicked => { AppState.wn-releases(); } }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "Got it"; primary: true; clicked => { AppState.wn-open = false; } }
+            }
+        }
+    }
+}

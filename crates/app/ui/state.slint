@@ -62,6 +62,9 @@ export global AppState {
     in property <string> upd-version;
     in property <string> upd-msg;
     in property <bool> upd-busy;
+    // "What's new" dialog after an update
+    in-out property <bool> wn-open: false;
+    in property <[string]> wn-items;
     // toast
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
@@ -72,4 +75,5 @@ export global AppState {
     callback export-csv(); callback share(); callback close-share(); callback update-ytdlp(); callback open-path(string);
     callback open-dest(); callback channels(); callback opts-changed(); callback theme-changed(int); callback open-hist(); callback play-chime();
     callback check-update(); callback install-update(); callback open-file(string); callback reveal(string);
+    callback wn-releases();
 }

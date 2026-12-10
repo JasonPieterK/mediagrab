@@ -59,6 +59,8 @@ pub struct Data {
     pub badges: Vec<String>,
     pub opts: Opts,
     pub stats: Stats,
+    /// Last version that showed "What's new". Empty = never.
+    pub seen_version: String,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -75,6 +77,7 @@ impl Default for Data {
             badges: vec![],
             opts: Opts::default(),
             stats: Stats::default(),
+            seen_version: String::new(),
             extra: Map::new(),
         }
     }

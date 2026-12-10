@@ -32,8 +32,21 @@ jobs:
       - name: Write checksum
         shell: pwsh
         run: (Get-FileHash dist/MediaGrab-Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii dist/MediaGrab-Setup.exe.sha256
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          $out = @(); $in = $false
+          foreach ($l in Get-Content CHANGELOG.md) {
+            if ($l.Trim() -eq "## $ver") { $in = $true; continue }
+            if ($in -and $l.StartsWith('## ')) { break }
+            if ($in) { $out += $l }
+          }
+          if (-not ($out -match '^\s*- ')) { Write-Error "CHANGELOG.md has no '## $ver' section with bullets. Write it, then tag again."; exit 1 }
+          ($out -join "`n").Trim() | Set-Content -Encoding utf8 dist/release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: dist/release-notes.md
           files: |
             dist/MediaGrab-Setup.exe
             dist/MediaGrab-Setup.exe.sha256

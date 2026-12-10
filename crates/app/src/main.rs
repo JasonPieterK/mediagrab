@@ -104,6 +104,36 @@ fn open(p: &Path) {
     let _ = std::process::Command::new(prog).arg(target).spawn();
 }
 
+/// Show "What's new" once after an update, then record this version as seen.
+fn whats_new(ui: &MainWindow) {
+    use mediagrab_core::update::{changelog_section, should_show_whats_new};
+    let cur = env!("CARGO_PKG_VERSION");
+    // MEDIAGRAB_FORCE_WHATS_NEW=1: for screenshots only, leaves the saved state alone.
+    let force = std::env::var("MEDIAGRAB_FORCE_WHATS_NEW").is_ok_and(|v| v == "1");
+    let show = with(|a| {
+        let seen = Some(a.data.seen_version.as_str()).filter(|s| !s.is_empty());
+        let show = should_show_whats_new(seen, cur, !a.data.history.is_empty());
+        if !force && a.data.seen_version != cur {
+            a.data.seen_version = cur.into();
+            let _ = store::save(&a.dir, &a.data);
+        }
+        show
+    });
+    let items = changelog_section(include_str!("../../../CHANGELOG.md"), cur);
+    if let (true, Some(items)) = (force || show == Some(true), items) {
+        let st = ui.global::<AppState>();
+        let v: Vec<SharedString> = items.iter().map(|s| s.as_str().into()).collect();
+        st.set_wn_items(ModelRc::new(VecModel::from(v)));
+        st.set_wn_open(true);
+        st.on_wn_releases(move || {
+            open_file(
+                &format!("https://github.com/JasonPieterK/mediagrab/releases/tag/v{cur}"),
+                false,
+            )
+        });
+    }
+}
+
 /// Open a file with its default app, or select it in Explorer.
 fn open_file(p: &str, select: bool) {
     #[cfg(windows)]
@@ -264,6 +294,7 @@ fn main() -> Result<(), slint::PlatformError> {
         st.set_page(p.clamp(0, 3));
     }
     st.set_version(env!("CARGO_PKG_VERSION").into());
+    whats_new(&ui);
     st.on_check_update(|| app::check_app_update(false));
     st.on_install_update(app::install_app_update);
     if st.get_o_auto_update() {

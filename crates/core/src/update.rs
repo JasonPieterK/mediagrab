@@ -32,6 +32,25 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     triple(latest) > triple(current)
 }
 
+/// Bullet texts of the `## {version}` section. `None` when the section is missing or empty.
+pub fn changelog_section(text: &str, version: &str) -> Option<Vec<String>> {
+    let head = format!("## {version}");
+    let body = text.lines().skip_while(|l| l.trim() != head).skip(1);
+    let items: Vec<String> = body
+        .take_while(|l| !l.starts_with("## "))
+        .filter_map(|l| l.trim().strip_prefix("- ").map(|b| b.trim().to_string()))
+        .collect();
+    (!items.is_empty()).then_some(items)
+}
+
+/// Show "What's new" after an upgrade. No seen version and no history means a fresh install.
+pub fn should_show_whats_new(seen: Option<&str>, current: &str, has_history: bool) -> bool {
+    match seen {
+        None => has_history,
+        Some(s) => is_newer(current, s),
+    }
+}
+
 /// Ask GitHub for the latest release. `Ok(None)` when there is no newer one.
 pub fn check(current: &str) -> Result<Option<Release>, String> {
     latest().map(|r| is_newer(&r.version, current).then_some(r))
@@ -106,6 +125,33 @@ pub fn download(r: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changelog_section_reads_bullets() {
+        let t = "# Log
+
+## 0.2.1
+- a
+- b
+
+## 0.2.0
+- c
+";
+        assert_eq!(changelog_section(t, "0.2.1"), Some(vec!["a".into(), "b".into()]));
+        assert_eq!(changelog_section(t, "0.2.0"), Some(vec!["c".into()]));
+        assert_eq!(changelog_section(t, "0.2"), None);
+        assert_eq!(changelog_section("## 0.3.0
+", "0.3.0"), None);
+    }
+
+    #[test]
+    fn whats_new_rules() {
+        assert!(!should_show_whats_new(None, "0.2.1", false));
+        assert!(should_show_whats_new(None, "0.2.1", true));
+        assert!(should_show_whats_new(Some("0.2.0"), "0.2.1", false));
+        assert!(!should_show_whats_new(Some("0.2.1"), "0.2.1", true));
+        assert!(!should_show_whats_new(Some("0.3.0"), "0.2.1", true));
+    }
 
     #[test]
     fn compares_versions() {
