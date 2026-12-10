@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+- Text in input fields is centered.
+- The "Update yt-dlp" tooltip is no longer cut off.
+
 ## 0.2.1
 - YouTube search has pages. Use Previous and Next, or the Left and Right arrow keys.
 - The window and taskbar icon follow the theme.
