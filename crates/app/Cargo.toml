@@ -2,7 +2,7 @@
 name = "mediagrab"
 version.workspace = true
 edition = "2021"
-authors = ["REPLACE_ME_PUBLISHER_NAME"]
+authors = ["Jason Pieter Kusumajaya"]
 publish = false
 license.workspace = true
 description = "mediagrab: native Windows GUI for downloading audio and video with yt-dlp."

@@ -50,7 +50,7 @@ I. After download: "Open file" / "Show in folder" actions on finished job; Windo
 Code signing purchase, store publishing, landing site changes.
 
 ## Open placeholders
-- REPLACE_ME_PUBLISHER_NAME in both Cargo.toml (existing).
+- Publisher name: set to "Jason Pieter Kusumajaya" (2026-12-10).
 
 ## Grouping (sub-agents, after approval)
 | Group | Diff | Items | Model |
