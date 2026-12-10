@@ -1,0 +1,19 @@
+[package]
+name = "mediagrab-setup"
+version.workspace = true
+edition = "2021"
+publish = false
+license.workspace = true
+description = "Online setup for MediaGrab: downloads and runs the latest installer."
+
+[[bin]]
+name = "MediaGrab-Online-Setup"
+path = "src/main.rs"
+
+[dependencies]
+mediagrab-core = { path = "../core" }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"

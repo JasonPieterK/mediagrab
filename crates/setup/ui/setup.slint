@@ -1,0 +1,57 @@
+import { Theme } from "../../app/ui/theme.slint";
+
+component Btn inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    callback clicked;
+    height: 32px;
+    border-radius: Theme.r2;
+    background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : Theme.bg);
+    border-width: primary ? 0 : 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s4;
+        Text { text: label; color: primary ? #ffffff : Theme.text; font-size: Theme.fs; vertical-alignment: center; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SetupWindow inherits Window {
+    in property <string> status: "Finding the latest version";
+    in property <float> progress: -1;
+    in property <bool> failed;
+    callback retry;
+    callback quit;
+    title: "MediaGrab Setup";
+    icon: @image-url("../../../assets/logo/glyph.png");
+    width: 420px; height: 200px;
+    background: Theme.bg;
+    default-font-family: Theme.font;
+
+    VerticalLayout {
+        padding: Theme.s5; spacing: Theme.s4;
+        HorizontalLayout {
+            spacing: Theme.s3; height: 40px;
+            Rectangle {
+                width: 40px; height: 40px; border-radius: 9px; background: Theme.acc;
+                Image { source: @image-url("../../../assets/logo/glyph.png"); width: 40px; height: 40px; }
+            }
+            Text { text: "MediaGrab"; color: Theme.text; font-size: 17px; font-weight: 600; vertical-alignment: center; }
+        }
+        Text { text: status; color: failed ? Theme.red-f : Theme.gray; font-size: Theme.fs; wrap: word-wrap; }
+        if progress >= 0 && !failed: HorizontalLayout {
+            spacing: Theme.s3;
+            Rectangle {
+                height: 6px; y: (parent.height - self.height) / 2; border-radius: 3px; background: Theme.line;
+                Rectangle { x: 0; width: parent.width * progress; border-radius: 3px; background: Theme.acc; }
+            }
+            Text { text: Math.round(progress * 100) + "%"; color: Theme.gray; font-size: Theme.fs-small; width: 36px; horizontal-alignment: right; }
+        }
+        Rectangle { }
+        if failed: HorizontalLayout {
+            spacing: Theme.s2; alignment: end;
+            Btn { label: "Close"; clicked => { root.quit(); } }
+            Btn { label: "Try again"; primary: true; clicked => { root.retry(); } }
+        }
+    }
+}

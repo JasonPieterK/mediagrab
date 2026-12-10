@@ -41,13 +41,14 @@ function Sign-File($File) {
 }
 try {
   Write-Host 'Build release exe'
-  cargo build --release -p mediagrab
+  cargo build --release -p mediagrab -p mediagrab-setup
   if ($LASTEXITCODE) { throw 'cargo build failed' }
 
   if ($SignThumb) {
     $script:SignTool = Find-SignTool
     Write-Host 'Sign mediagrab.exe'
     Sign-File (Join-Path $Root 'target\release\mediagrab.exe')
+    Sign-File (Join-Path $Root 'target\release\MediaGrab-Online-Setup.exe')
   } else { Write-Host 'Not code signed (set MEDIAGRAB_SIGN_THUMBPRINT to sign).' }
 
   if (-not (Test-Path "$Bin\yt-dlp.exe")) {
@@ -74,7 +75,8 @@ try {
     & $script:SignTool verify /pa (Join-Path $Root 'dist\MediaGrab-Setup.exe')
     if ($LASTEXITCODE) { throw 'signtool verify failed' }
   }
-  Write-Host 'Done: dist\MediaGrab-Setup.exe'
+  Copy-Item (Join-Path $Root 'target\release\MediaGrab-Online-Setup.exe') (Join-Path $Root 'dist\MediaGrab-Online-Setup.exe')
+  Write-Host 'Done: dist\MediaGrab-Setup.exe, dist\MediaGrab-Online-Setup.exe'
 } finally {
   Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

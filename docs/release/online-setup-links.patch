@@ -1,0 +1,69 @@
+diff --git a/README.md b/README.md
+index 0c2c32f..d979895 100644
+--- a/README.md
++++ b/README.md
+@@ -9,7 +9,7 @@
+ </p>
+ 
+ <p align="center">
+-  🌐 <a href="https://jasonpieterk.github.io/mediagrab/">Website</a> · <a href="https://github.com/JasonPieterK/mediagrab/releases/latest">Download</a>
++  🌐 <a href="https://jasonpieterk.github.io/mediagrab/">Website</a> · <a href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe">Download</a>
+ </p>
+ 
+ <p align="center">
+@@ -27,7 +27,7 @@
+ 
+ ## ⬇️ Install
+ 
+-1. Get `MediaGrab-Setup.exe` from the [latest release](https://github.com/JasonPieterK/mediagrab/releases/latest).
++1. Get [`MediaGrab-Online-Setup.exe`](https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe). It downloads the latest `MediaGrab-Setup.exe`, checks its SHA-256, and runs it. The full `MediaGrab-Setup.exe` is also on the [latest release](https://github.com/JasonPieterK/mediagrab/releases/latest).
+ 2. Run it. No admin rights are needed.
+ 3. Start MediaGrab from the Start menu or the desktop.
+ 
+diff --git a/site/index.html b/site/index.html
+index 6b00852..7ee61a5 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -32,7 +32,7 @@
+       <li><a href="#faq">FAQ</a></li>
+       <li><a href="https://github.com/JasonPieterK/mediagrab">GitHub</a></li>
+     </ul>
+-    <a class="nav-dl" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download</a>
++    <a class="nav-dl" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe">Download</a>
+   </nav>
+ </header>
+ 
+@@ -47,7 +47,7 @@
+     <h1>Download audio and video from any link</h1>
+     <p class="hero-sub">MediaGrab is a Windows app. Paste a link, pick a format, done. yt-dlp and ffmpeg are inside. No Python.</p>
+     <div class="hero-actions">
+-      <a class="btn btn-light" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download for Windows</a>
++      <a class="btn btn-light" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe">Download for Windows</a>
+       <a class="btn btn-dark" href="https://github.com/JasonPieterK/mediagrab">View on GitHub</a>
+     </div>
+     <p class="hero-note">Windows 10 and 11 · no admin rights</p>
+@@ -81,7 +81,7 @@
+         <div class="crop crop-icon"><img src="assets/icon.png" width="256" height="256" alt="MediaGrab app icon" loading="lazy"></div>
+         <p class="step-n"><svg viewBox="0 0 32 32" aria-hidden="true"><circle class="trk" cx="16" cy="16" r="16"/><circle class="ring" cx="16" cy="16" r="16"/></svg><span>1</span></p>
+         <h3>Install</h3>
+-        <p>Run MediaGrab-Setup.exe from the latest release. No admin rights. yt-dlp and ffmpeg come with it.</p>
++        <p>Run the setup file. It gets the latest version. No admin rights. yt-dlp and ffmpeg come with it.</p>
+       </li>
+       <li class="card rise">
+         <div class="crop"><img class="c2" src="assets/download-dark.png" width="1086" height="753" alt="The link box and add buttons in MediaGrab" loading="lazy"></div>
+@@ -137,13 +137,13 @@
+       <div>
+         <h2>Install MediaGrab</h2>
+         <ol class="install-steps">
+-          <li>Get <code>MediaGrab-Setup.exe</code> from the latest release.</li>
++          <li>Get <code>MediaGrab-Online-Setup.exe</code> from the download button.</li>
+           <li>Run it. No admin rights are needed.</li>
+           <li>Start MediaGrab from the Start menu or the desktop.</li>
+         </ol>
+       </div>
+       <div class="install-side">
+-        <a class="btn btn-accent" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Setup.exe">Download for Windows</a>
++        <a class="btn btn-accent" href="https://github.com/JasonPieterK/mediagrab/releases/latest/download/MediaGrab-Online-Setup.exe">Download for Windows</a>
+         <p class="warn"><span class="ic" style="--i:url(assets/icons/shield-check.svg)"></span>The installer is not code signed yet. Windows SmartScreen can show a warning.</p>
+       </div>
+     </div>

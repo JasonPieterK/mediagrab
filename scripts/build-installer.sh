@@ -25,7 +25,7 @@ verify() { # file sums_url name
 }
 
 echo "Build release exe"
-cargo build --release --target x86_64-pc-windows-gnu -p mediagrab
+cargo build --release --target x86_64-pc-windows-gnu -p mediagrab -p mediagrab-setup
 mkdir -p target/release
 cp target/x86_64-pc-windows-gnu/release/mediagrab.exe target/release/mediagrab.exe
 
@@ -46,4 +46,5 @@ fi
 echo "Build installer"
 VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
 makensis "-DVERSION=$VERSION" installer/mediagrab.nsi
-echo "Done: dist/MediaGrab-Setup.exe"
+cp target/x86_64-pc-windows-gnu/release/MediaGrab-Online-Setup.exe dist/MediaGrab-Online-Setup.exe
+echo "Done: dist/MediaGrab-Setup.exe, dist/MediaGrab-Online-Setup.exe"
