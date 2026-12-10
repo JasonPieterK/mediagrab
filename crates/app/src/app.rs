@@ -276,6 +276,10 @@ impl App {
             state: state.into(),
             opened: e.seen,
             removing: e.gone.is_some(),
+            path: match e.st {
+                St::Done => s.files.first().map(|f| f.path.as_str()).unwrap_or("").into(),
+                _ => "".into(),
+            },
         }
     }
 
@@ -352,6 +356,76 @@ impl App {
             self.running = true;
         }
     }
+}
+
+static RELEASE: Mutex<Option<mediagrab_core::update::Release>> = Mutex::new(None);
+
+fn set_upd(f: impl FnOnce(&AppState) + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || {
+        crate::with(|a| {
+            if let Some(ui) = a.ui.upgrade() {
+                f(&ui.global::<AppState>());
+            }
+        });
+    });
+}
+
+/// Check GitHub off the UI thread. `quiet` hides "up to date" and errors (startup check).
+pub fn check_app_update(quiet: bool) {
+    std::thread::spawn(move || {
+        let r = mediagrab_core::update::check(env!("CARGO_PKG_VERSION"));
+        let _ = slint::invoke_from_event_loop(move || {
+            crate::with(|a| {
+                let msg = match r {
+                    Ok(Some(rel)) => {
+                        if let Some(ui) = a.ui.upgrade() {
+                            let st = ui.global::<AppState>();
+                            st.set_upd_version(rel.version.as_str().into());
+                            st.set_upd_msg("".into());
+                        }
+                        *RELEASE.lock().unwrap() = Some(rel);
+                        return;
+                    }
+                    Ok(None) => "MediaGrab is up to date.".to_string(),
+                    Err(e) => format!("Update check failed: {e}"),
+                };
+                if !quiet {
+                    crate::toast(a, &msg);
+                }
+            });
+        });
+    });
+}
+
+/// Download, verify SHA256, then run the installer silently and quit.
+pub fn install_app_update() {
+    let Some(rel) = RELEASE.lock().unwrap().take() else {
+        return;
+    };
+    set_upd(|st| {
+        st.set_upd_busy(true);
+        st.set_upd_msg("Downloading...".into());
+    });
+    std::thread::spawn(move || {
+        let res = mediagrab_core::update::download(&rel, |p| {
+            set_upd(move |st| st.set_upd_msg(format!("Downloading {p}%").into()))
+        });
+        match res.and_then(|p| {
+            std::process::Command::new(p)
+                .arg("/S")
+                .spawn()
+                .map_err(|e| e.to_string())
+        }) {
+            Ok(_) => std::process::exit(0),
+            Err(e) => {
+                *RELEASE.lock().unwrap() = Some(rel);
+                set_upd(move |st| {
+                    st.set_upd_busy(false);
+                    st.set_upd_msg(e.into());
+                });
+            }
+        }
+    });
 }
 
 pub fn update_ytdlp(exe: String) {

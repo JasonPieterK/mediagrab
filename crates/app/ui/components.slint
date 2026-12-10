@@ -32,6 +32,21 @@ export component Reveal inherits Rectangle {
     }
 }
 
+// Keyboard focus for a control: Enter or Space acts, a ring shows while focused. Clicks do not take focus.
+export component Focus inherits FocusScope {
+    in property <length> radius;
+    callback act();
+    focus-on-click: false;
+    key-pressed(e) => {
+        if e.text == Key.Return || e.text == " " { root.act(); return accept; }
+        reject
+    }
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: root.radius + 3px;
+        border-width: 2px; border-color: Theme.acc; visible: root.has-focus;
+    }
+}
+
 export component Button inherits Rectangle {
     in property <string> text;
     in property <string> icon;
@@ -42,6 +57,9 @@ export component Button inherits Rectangle {
     in property <bool> spin: false;
     callback clicked();
     private property <color> fg: primary ? #ffffff : ghost ? (ta.has-hover ? Theme.text : Theme.gray) : Theme.text;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
     height: large ? 38px : 32px;
     border-radius: Theme.r2;
     border-width: ghost ? 0px : 1px;
@@ -67,15 +85,20 @@ export component Button inherits Rectangle {
             animate color { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
+    Focus { radius: root.border-radius; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component IconButton inherits Rectangle {
     in property <string> icon;
+    in property <string> tip;
     in property <bool> danger: false;
     in property <bool> lit: false;
     in property <bool> spin: false;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
     width: 28px; height: 28px; border-radius: Theme.r2;
     background: ta.has-hover ? Theme.hover : transparent;
     opacity: (lit || ta.has-hover) ? 1 : 0.55;
@@ -89,6 +112,14 @@ export component IconButton inherits Rectangle {
         rot: spin ? 360deg : 0deg;
         animate rot { duration: Theme.d(600ms); easing: cubic-bezier(0.77, 0, 0.175, 1); }
     }
+    // Hover label above the button. Shown only while hovered.
+    Rectangle {
+        visible: ta.has-hover && root.tip != "";
+        y: -26px; height: 22px; width: lbl.preferred-width + 2 * Theme.s2;
+        border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
+        lbl := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: root.tip; color: Theme.text; font-size: Theme.fs-small; }
+    }
+    Focus { radius: root.border-radius; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -98,6 +129,11 @@ export component Chip inherits Rectangle {
     in property <string> icon;
     in property <bool> selected: false;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
     height: 32px; border-radius: 16px;
     border-width: 1px;
     border-color: selected ? transparent : Theme.line;
@@ -131,6 +167,7 @@ export component Chip inherits Rectangle {
             animate color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
+    Focus { radius: 16px; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -216,10 +253,18 @@ export component SwitchRow inherits Rectangle {
     in property <string> icon; in property <string> title; in property <string> sub;
     in-out property <bool> checked;
     callback toggled(bool);
+    function flip() { tg.checked = !tg.checked; root.checked = tg.checked; root.toggled(tg.checked); }
+    accessible-role: switch;
+    accessible-label: root.title;
+    accessible-description: root.sub;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.flip(); }
     height: 56px;
     background: ta.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    ta := TouchArea { clicked => { tg.checked = !tg.checked; root.checked = tg.checked; root.toggled(tg.checked); } }
+    Focus { radius: 0px; act => { root.flip(); } }
+    ta := TouchArea { clicked => { root.flip(); } }
     HorizontalLayout {
         padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
         VerticalLayout { alignment: center; Icon { name: icon; tint: Theme.gray; } }
@@ -240,10 +285,19 @@ export component Field inherits Rectangle {
     height: 32px; border-radius: Theme.r2; border-width: 1px;
     border-color: inp.has-focus ? Theme.acc : Theme.line;
     animate border-color { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    inp := TextInput {
-        x: Theme.s3; width: parent.width - 2 * Theme.s3; y: (parent.height - self.height) / 2;
-        text <=> root.text; font-size: Theme.fs; color: Theme.text; single-line: true;
-        edited => { root.edited(self.text); }
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: "Cut"; activated => { inp.cut(); } }
+            MenuItem { title: "Copy"; activated => { inp.copy(); } }
+            MenuItem { title: "Paste"; activated => { inp.paste(); } }
+            MenuItem { title: "Select all"; activated => { inp.select-all(); } }
+            MenuItem { title: "Clear"; activated => { root.text = ""; root.edited(""); } }
+        }
+        inp := TextInput {
+            x: Theme.s3; width: parent.width - 2 * Theme.s3; y: (parent.height - self.height) / 2;
+            text <=> root.text; font-size: Theme.fs; color: Theme.text; single-line: true;
+            edited => { root.edited(self.text); }
+        }
     }
     Text { x: Theme.s3; visible: inp.text == ""; text: placeholder; color: Theme.muted; font-size: Theme.fs; vertical-alignment: center; }
 }

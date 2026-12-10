@@ -7,9 +7,11 @@ use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchRow {
+    pub id: String,
     pub url: String,
     pub dur: String,
     pub channel: String,
+    pub views: Option<u64>,
     pub title: String,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -100,18 +102,33 @@ fn watch(id: &str) -> String {
     format!("https://www.youtube.com/watch?v={id}")
 }
 
+/// Lines of id, duration, channel, uploader, views, title. yt-dlp prints "NA" for missing fields.
 pub fn parse_search(out: &str) -> Vec<SearchRow> {
+    let na = |s: &str| if s == "NA" { String::new() } else { s.to_string() };
     out.lines()
         .filter_map(|l| {
-            let p: Vec<&str> = l.split('\t').collect();
-            (p.len() == 4).then(|| SearchRow {
+            let p: Vec<&str> = l.splitn(6, '\t').collect();
+            (p.len() == 6).then(|| SearchRow {
+                id: p[0].into(),
                 url: watch(p[0]),
-                dur: p[1].into(),
-                channel: p[2].into(),
-                title: p[3].into(),
+                dur: na(p[1]),
+                channel: if p[2] == "NA" { na(p[3]) } else { p[2].into() },
+                views: p[4].parse().ok(),
+                title: p[5].into(),
             })
         })
         .collect()
+}
+
+/// 1234567 -> "1.2M views".
+pub fn views_text(n: u64) -> String {
+    let short = match n {
+        0..=999 => n.to_string(),
+        1_000..=999_999 => format!("{:.1}K", n as f64 / 1e3),
+        1_000_000..=999_999_999 => format!("{:.1}M", n as f64 / 1e6),
+        _ => format!("{:.1}B", n as f64 / 1e9),
+    };
+    format!("{} views", short.replace(".0", ""))
 }
 
 pub fn parse_meta(out: &str) -> Option<Meta> {
@@ -143,7 +160,7 @@ pub fn search(exe: &str, query: &str, count: u32) -> Vec<SearchRow> {
         &[
             "--flat-playlist",
             "--print",
-            "%(id)s\t%(duration_string)s\t%(channel)s\t%(title)s",
+            "%(id)s\t%(duration_string)s\t%(channel)s\t%(uploader)s\t%(view_count)s\t%(title)s",
             &q,
         ],
         60,
@@ -247,15 +264,28 @@ mod tests {
     use super::*;
     #[test]
     fn search_real_output() {
-        let real = "mGzoZP-5LEM\t3:56\tPhil Wickham\tPhil Wickham - Angels (Glory To God) - Live [Official Video]\n-S9HLhsjch0\t3:44\tPhil Wickham\tPhil Wickham - Angels (Glory To God) [Official Lyric Video]\n";
+        let real = "mGzoZP-5LEM\t3:56\tPhil Wickham\tPhil Wickham\t1200000\tPhil Wickham - Angels (Glory To God) - Live [Official Video]\n-S9HLhsjch0\t3:44\tPhil Wickham\tPhil Wickham\tNA\tPhil Wickham - Angels (Glory To God) [Official Lyric Video]\n";
         let rows = parse_search(real);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[1].url, "https://www.youtube.com/watch?v=-S9HLhsjch0");
         assert_eq!(rows[0].channel, "Phil Wickham");
+        assert_eq!(rows[0].views, Some(1_200_000));
+        assert_eq!(rows[1].views, None);
+    }
+    #[test]
+    fn parse_search_na_and_views() {
+        let r = parse_search("id1\tNA\tNA\tUploader\tNA\tA\ttitle\n");
+        assert_eq!(r[0].id, "id1");
+        assert_eq!(r[0].dur, "");
+        assert_eq!(r[0].channel, "Uploader");
+        assert_eq!(r[0].title, "A\ttitle");
+        assert_eq!(views_text(1_234_567), "1.2M views");
+        assert_eq!(views_text(2_000), "2K views");
+        assert_eq!(views_text(12), "12 views");
     }
     #[test]
     fn parsers() {
-        let r = parse_search("abc\t3:00\tCh\tSong\nbad line\n");
+        let r = parse_search("abc\t3:00\tCh\tUp\t5\tSong\nbad line\n");
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].url, "https://www.youtube.com/watch?v=abc");
         assert_eq!(parse_meta("i\tT\tC\t90.0\t1:30\n").unwrap().seconds, 90.0);
