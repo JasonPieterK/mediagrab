@@ -44,5 +44,6 @@ if [ ! -f "$BIN/ffmpeg.exe" ]; then
 fi
 
 echo "Build installer"
-makensis installer/mediagrab.nsi
+VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+makensis "-DVERSION=$VERSION" installer/mediagrab.nsi
 echo "Done: dist/MediaGrab-Setup.exe"

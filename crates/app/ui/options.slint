@@ -5,6 +5,7 @@ import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 
 export component OptionsScreen inherits Screen {
+    callback pick-dest();
     private property <[string]> naming-a: ["Like YouTube", "Song only", "Artist - Song", "Song - Artist", "Channel - Title"];
     private property <[string]> naming-b: ["01 - Title", "Date - Title", "Title [id]", "Safe filenames"];
     private property <[string]> limits: ["Off", "2 MB/s", "5 MB/s"];
@@ -88,14 +89,25 @@ export component OptionsScreen inherits Screen {
             Card { VerticalLayout {
                 OptRow { icon: "folder-open"; title: "Output folder"; sub: "Where files go";
                     HorizontalLayout { spacing: Theme.s2;
-                        Field { width: 280px; text <=> AppState.o-dest; edited => { AppState.opts-changed(); } }
-                        IconButton { icon: "caret-right"; clicked => { AppState.open-dest(); } }
+                        Field { width: 240px; text <=> AppState.o-dest; edited => { AppState.opts-changed(); } }
+                        Button { text: "Browse"; icon: "folder-open"; clicked => { root.pick-dest(); } }
+                        IconButton { icon: "caret-right"; tip: "Open folder"; clicked => { AppState.open-dest(); } }
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
                     Segmented { items: themes; seg-w: 68px; current: Theme.idx; selected(i) => { AppState.theme-changed(i); } } }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }
+            } }
+        }
+    }
+    Reveal { on: root.on; i: 6;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "ABOUT AND UPDATES"; }
+            Card { VerticalLayout {
+                OptRow { icon: "download-simple"; title: "MediaGrab"; sub: "Version " + AppState.version;
+                    Button { text: "Check now"; icon: "arrow-clockwise"; clicked => { AppState.check-update(); } } }
+                SwitchRow { icon: "arrow-clockwise"; title: "Check for updates on start"; sub: "Look for a new MediaGrab version when the app opens"; checked <=> AppState.o-auto-update; toggled => { AppState.opts-changed(); } }
             } }
         }
     }

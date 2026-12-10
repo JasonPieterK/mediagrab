@@ -37,6 +37,8 @@ export component MainWindow inherits Window {
     default-font-family: Theme.font;
     default-font-size: Theme.fs;
 
+    callback pick-dest();
+
     // 0 shown, 1 leaving, 2 hidden before enter (motions 1 and 2)
     private property <int> phase: 0;
     private property <int> shown: AppState.page;
@@ -83,7 +85,7 @@ export component MainWindow inherits Window {
                 Rectangle { }
                 HorizontalLayout {
                     spacing: Theme.s2; alignment: space-between;
-                    IconButton { icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
+                    IconButton { icon: "arrow-clockwise"; tip: "Update yt-dlp"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
@@ -100,13 +102,39 @@ export component MainWindow inherits Window {
                             animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                             animate rot { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                             animate sc { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); } }
+                        Rectangle {
+                            visible: tb.has-hover; y: -26px; height: 22px; x: parent.width - self.width; width: tt.preferred-width + 2 * Theme.s2;
+                            border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
+                            tt := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: "Change theme"; color: Theme.text; font-size: Theme.fs-small; }
+                        }
                         tb := TouchArea { clicked => { AppState.theme-changed(mod(Theme.idx + 1, 4)); } }
                     }
                 }
             }
         }
-        Rectangle {
+        VerticalLayout {
+          if AppState.upd-version != "": Rectangle {
+            background: Theme.blue-b; height: 48px;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: Theme.s5; padding-right: Theme.s4; spacing: Theme.s3;
+                Text { text: "Update to v" + AppState.upd-version + " available"; color: Theme.text; font-weight: 600; vertical-alignment: center; }
+                Text { text: AppState.upd-msg; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center;
+                    Button { text: "Update now"; primary: true; spin: AppState.upd-busy; clicked => { AppState.install-update(); } } }
+            }
+          }
+          Rectangle {
             clip: true;
+            // Ctrl+V that no text field took: go home, paste into the link box.
+            FocusScope {
+              focus-on-click: false; focus-on-tab-navigation: false;
+              key-pressed(e) => {
+                  if e.modifiers.control && (e.text == "v" || e.text == "V") {
+                      root.go(0); AppState.paste(); AppState.paste-tick += 1; return accept;
+                  }
+                  reject
+              }
             Rectangle {
                 width: parent.width; height: parent.height;
                 opacity: phase == 0 ? 1 : 0;
@@ -116,10 +144,12 @@ export component MainWindow inherits Window {
                 animate x { duration: phase == 1 ? Theme.d(140ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 animate y { duration: phase == 0 ? Theme.d(320ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
                 if shown == 0: HomeScreen { on: phase != 2; }
-                if shown == 1: OptionsScreen { on: phase != 2; }
+                if shown == 1: OptionsScreen { on: phase != 2; pick-dest => { root.pick-dest(); } }
                 if shown == 2: ProgressScreen { on: phase != 2; }
                 if shown == 3: HistoryScreen { on: phase != 2; }
             }
+            }
+          }
         }
     }
 

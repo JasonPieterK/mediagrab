@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 
 S = 1024  # draw size, 4 px per svg unit
 K = S / 256
-DX, DY, W = -14, 4, 26
+DX, DY, W = -14, -10, 26
 
 
 def arc(cx, cy, r, steps=40):

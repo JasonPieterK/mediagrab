@@ -1,7 +1,7 @@
 // Progress bar, job row, toast and the animated done check.
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Pill } from "components.slint";
-import { JobItem } from "state.slint";
+import { JobItem, AppState } from "state.slint";
 
 // Motions 25 and 26.
 export component ProgressBar inherits Rectangle {
@@ -85,6 +85,8 @@ export component JobRow inherits Rectangle {
                 if !compact && job.state == "error": IconButton { icon: "arrow-clockwise"; lit: hov.has-hover; clicked => { root.retry(); } }
                 if !compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
                 if compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
+                if job.state == "done" && job.path != "": IconButton { icon: "play"; tip: "Open file"; lit: hov.has-hover; clicked => { AppState.open-file(job.path); } }
+                if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
             }
             if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
             if !compact: HorizontalLayout {

@@ -92,6 +92,12 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     );
+    st.set_o_auto_update(
+        d.extra
+            .get("auto_update")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+    );
     let t = ui.global::<Theme>();
     t.set_idx(idx(&THEMES, &d.theme));
     t.set_prev(t.get_idx());
@@ -139,6 +145,8 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         .insert("reduce_motion".into(), t.get_reduce().into());
     d.extra
         .insert("clip_watch".into(), st.get_clip_watch().into());
+    d.extra
+        .insert("auto_update".into(), st.get_o_auto_update().into());
 }
 
 fn show_presets_data(ui: &MainWindow, d: &store::Data) {

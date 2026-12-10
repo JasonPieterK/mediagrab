@@ -1,6 +1,6 @@
 // Home screen: link box, format, quality and the queue.
 import { Theme } from "theme.slint";
-import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow } from "components.slint";
+import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus } from "components.slint";
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
@@ -10,6 +10,9 @@ export component HomeScreen inherits Screen {
     private property <[string]> mp4-q: ["Best", "1080p", "720p", "480p", "360p"];
     private property <[string]> names: ["MP3", "MP4", "FLAC", "M4A", "WAV", "OPUS", "GIF clip"];
     private property <[string]> icons: ["music-note", "film-strip", "waveform", "speaker-high", "equalizer", "microphone-stage", "gif"];
+    private property <int> paste-tick: AppState.paste-tick;
+    changed paste-tick => { inp.focus(); }
+    init => { inp.focus(); }
 
     Reveal { on: root.on; i: 0;
         Head {
@@ -40,10 +43,35 @@ export component HomeScreen inherits Screen {
                         spacing: Theme.s3;
                         Icon { name: "link"; tint: Theme.gray; y: 2px; }
                         Rectangle {
-                            inp := TextInput {
-                                text <=> AppState.link-text; wrap: word-wrap; font-size: Theme.fs; color: Theme.text;
-                                single-line: false; width: parent.width; height: parent.height;
+                          // Enter adds (Shift+Enter is a new line). Esc and arrows drive the results list.
+                          FocusScope {
+                            focus-on-click: false; focus-on-tab-navigation: false;
+                            capture-key-pressed(e) => {
+                                if e.text == Key.Return && !e.modifiers.shift {
+                                    if AppState.sel >= 0 && AppState.sel < AppState.results.length { AppState.pick-result(AppState.sel); } else { AppState.add-link(); }
+                                    return accept;
+                                }
+                                if AppState.results.length == 0 { return reject; }
+                                if e.text == Key.Escape { AppState.results = []; AppState.sel = -1; return accept; }
+                                if e.text == Key.DownArrow { AppState.sel = Math.min(AppState.sel + 1, AppState.results.length - 1); return accept; }
+                                if e.text == Key.UpArrow { AppState.sel = Math.max(AppState.sel - 1, 0); return accept; }
+                                reject
                             }
+                            ContextMenuArea {
+                                Menu {
+                                    MenuItem { title: "Cut"; activated => { inp.cut(); } }
+                                    MenuItem { title: "Copy"; activated => { inp.copy(); } }
+                                    MenuItem { title: "Paste"; activated => { inp.paste(); } }
+                                    MenuItem { title: "Select all"; activated => { inp.select-all(); } }
+                                    MenuItem { title: "Clear"; activated => { AppState.link-text = ""; } }
+                                }
+                                inp := TextInput {
+                                    text <=> AppState.link-text; wrap: word-wrap; font-size: Theme.fs; color: Theme.text;
+                                    single-line: false; width: parent.width; height: parent.height;
+                                    accessible-label: "Link or song name";
+                                }
+                            }
+                          }
                             Text {
                                 visible: inp.text == ""; text: "https://... or a song name. One link per line.";
                                 color: Theme.muted; font-size: Theme.fs; width: parent.width; wrap: word-wrap;
@@ -67,14 +95,30 @@ export component HomeScreen inherits Screen {
     if AppState.results.length > 0: Card {
         VerticalLayout {
             for r[n] in AppState.results: Rectangle {
-                height: 44px; background: ta.has-hover ? Theme.hover : transparent;
+                height: 88px; background: ta.has-hover || AppState.sel == n ? Theme.hover : transparent;
+                accessible-role: list-item;
+                accessible-label: r.title;
+                accessible-description: r.sub + " " + r.views + " " + r.dur;
+                accessible-action-default => { AppState.pick-result(n); }
                 animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                Focus { radius: Theme.r2; act => { AppState.pick-result(n); } }
                 ta := TouchArea { clicked => { AppState.pick-result(n); } }
                 HorizontalLayout {
-                    padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
-                    VerticalLayout { alignment: center; Icon { name: "magnifying-glass"; tint: Theme.gray; } }
-                    Text { text: r.title; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; }
-                    Text { text: r.sub; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; }
+                    padding-left: Theme.s4; padding-right: Theme.s4; padding-top: Theme.s2; padding-bottom: Theme.s2; spacing: Theme.s3;
+                    Rectangle {
+                        width: 128px; height: 72px; border-radius: Theme.r2; background: Theme.line; clip: true;
+                        Image { source: r.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+                        if r.dur != "": Rectangle {
+                            height: 18px; width: dt.preferred-width + 8px; border-radius: 4px; background: #000000b3;
+                            x: parent.width - self.width - 4px; y: parent.height - self.height - 4px;
+                            dt := Text { x: 4px; y: (parent.height - self.height) / 2; text: r.dur; color: #ffffff; font-size: 11px; font-weight: 600; }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center; spacing: Theme.s1;
+                        Text { text: r.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; wrap: word-wrap; overflow: elide; max-height: Theme.fs * 2.8; }
+                        Text { text: r.views == "" ? r.sub : r.sub + "  ·  " + r.views; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+                    }
                 }
             }
         }

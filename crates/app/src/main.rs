@@ -8,7 +8,7 @@ slint::include_modules!();
 use app::App;
 use mediagrab_core::cmd::{is_playlist, Mode};
 use mediagrab_core::{share, store, system, ytdlp};
-use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -104,6 +104,50 @@ fn open(p: &Path) {
     let _ = std::process::Command::new(prog).arg(target).spawn();
 }
 
+/// Open a file with its default app, or select it in Explorer.
+fn open_file(p: &str, select: bool) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("explorer");
+        if select {
+            c.raw_arg(format!("/select,\"{p}\""));
+        } else {
+            c.arg(p);
+        }
+        let _ = c.spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let p = Path::new(p);
+        let _ = std::process::Command::new("xdg-open")
+            .arg(if select { p.parent().unwrap_or(p) } else { p })
+            .spawn();
+    }
+}
+
+/// Fetch and decode a YouTube thumbnail off the UI thread, then put it in result row `n` if it still shows `id`.
+fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
+    std::thread::spawn(move || {
+        let Ok(img) = image::load_from_memory(&ytdlp::thumbnail_bytes(&id)) else {
+            return;
+        };
+        let rgb = img.to_rgb8();
+        let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+            rgb.as_raw(),
+            rgb.width(),
+            rgb.height(),
+        );
+        let _ = w.upgrade_in_event_loop(move |ui| {
+            let m = ui.global::<AppState>().get_results();
+            if let Some(mut r) = m.row_data(n).filter(|r| r.id == id.as_str()) {
+                r.thumb = slint::Image::from_rgb8(buf);
+                m.set_row_data(n, r);
+            }
+        });
+    });
+}
+
 /// Add every http line of `text`. Returns the count.
 fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     let st = ui.global::<AppState>();
@@ -166,6 +210,12 @@ fn main() -> Result<(), slint::PlatformError> {
     refresh_history(&ui, &app);
     APP.with(|a| *a.borrow_mut() = Some(app));
     let st = ui.global::<AppState>();
+    st.set_version(env!("CARGO_PKG_VERSION").into());
+    st.on_check_update(|| app::check_app_update(false));
+    st.on_install_update(app::install_app_update);
+    if st.get_o_auto_update() {
+        app::check_app_update(true);
+    }
 
     let w = ui.as_weak();
     st.on_add_link({
@@ -196,14 +246,18 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.global::<AppState>().set_status("Searching...".into());
             let w = w.clone();
             std::thread::spawn(move || {
-                let rows = ytdlp::search(&exe, &q, 5);
+                let rows = ytdlp::search(&exe, &q, 8);
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
                     let items: Vec<ResultItem> = rows
                         .iter()
                         .map(|r| ResultItem {
+                            id: r.id.as_str().into(),
                             title: r.title.as_str().into(),
-                            sub: format!("{} {}", r.channel, r.dur).into(),
+                            sub: r.channel.as_str().into(),
+                            dur: r.dur.as_str().into(),
+                            views: r.views.map(ytdlp::views_text).unwrap_or_default().into(),
+                            ..Default::default()
                         })
                         .collect();
                     with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
@@ -212,7 +266,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     if items.is_empty() {
                         with(|a| toast(a, "No results."));
                     }
+                    st.set_sel(-1);
                     st.set_results(ModelRc::new(VecModel::from(items)));
+                    for (n, r) in rows.into_iter().enumerate() {
+                        load_thumb(w.clone(), n, r.id);
+                    }
                 });
             });
         }
@@ -227,6 +285,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 a.results.clear();
             });
+            ui.global::<AppState>().set_sel(-1);
             ui.global::<AppState>().set_results(ModelRc::default());
         }
     });
@@ -256,6 +315,21 @@ fn main() -> Result<(), slint::PlatformError> {
                     let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
                     ui.global::<AppState>()
                         .set_status(format!("Added {n} from file").into());
+                });
+            });
+        }
+    });
+    ui.on_pick_dest({
+        let w = w.clone();
+        move || {
+            let w = w.clone();
+            std::thread::spawn(move || {
+                let Some(p) = system::pick_folder() else { return };
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(ui) = w.upgrade() else { return };
+                    let st = ui.global::<AppState>();
+                    st.set_o_dest(p.into());
+                    st.invoke_opts_changed();
                 });
             });
         }
@@ -306,6 +380,8 @@ fn main() -> Result<(), slint::PlatformError> {
         with(|a| system::play_chime(&a.data.chime, true));
     });
     st.on_open_path(|p| open(Path::new(p.as_str())));
+    st.on_open_file(|p| open_file(&p, false));
+    st.on_reveal(|p| open_file(&p, true));
     st.on_open_dest({
         let w = w.clone();
         move || {
@@ -490,6 +566,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         .map(|i| ResultItem {
                             title: i.title.as_str().into(),
                             sub: SharedString::from("new"),
+                            ..Default::default()
                         })
                         .collect();
                     with(|a| a.results = items.iter().map(|i| i.url.clone()).collect());
@@ -502,6 +579,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         }
                         .into(),
                     );
+                    st.set_sel(-1);
                     st.set_results(ModelRc::new(VecModel::from(rows)));
                 });
             });
