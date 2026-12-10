@@ -7,6 +7,7 @@ import { HomeScreen } from "home.slint";
 import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
 import { HistoryScreen } from "history.slint";
+import { WhatsNew } from "whats-new.slint";
 export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem }
 
 component NavItem inherits Rectangle {
@@ -186,4 +187,6 @@ export component MainWindow inherits Window {
             }
         }
     }
+
+    WhatsNew { }
 }
