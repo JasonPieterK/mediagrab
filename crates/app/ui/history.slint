@@ -56,7 +56,7 @@ export component HistoryScreen inherits Screen {
                 if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
                 for h in AppState.hist: Rectangle {
                     height: 48px; background: rta.has-hover ? Theme.hover : transparent;
-                    animate background { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                     rta := TouchArea { }
                     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;

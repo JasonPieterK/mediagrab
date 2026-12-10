@@ -21,7 +21,7 @@ component NavItem inherits Rectangle {
         Text {
             text: root.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center;
             color: on || ta.has-hover ? Theme.text : Theme.gray;
-            animate color { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
         Rectangle { }
         Text { text: count; color: Theme.muted; font-size: Theme.fs-small; vertical-alignment: center; }
@@ -53,19 +53,22 @@ export component MainWindow inherits Window {
 
     Timer {
         interval: 16ms; running: Theme.blend < 1;
-        triggered => { Theme.blend = Theme.reduce ? 1 : Math.min(1, Theme.blend + 16 / 260); }
+        triggered => { Theme.blend = Theme.reduce ? 1 : Math.min(1, Theme.blend + 16 / 320); }
     }
 
     HorizontalLayout {
         Rectangle {
             width: 216px; background: Theme.hover;
-            animate background { duration: Theme.d(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate background { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
             VerticalLayout {
                 padding: Theme.s3; padding-top: Theme.s4; spacing: Theme.s5;
                 HorizontalLayout {
                     spacing: Theme.s3; padding-left: Theme.s2; height: 28px;
-                    Image { source: @image-url("../../../assets/icon.png"); width: 28px; height: 28px; }
+                    Rectangle {
+                        width: 28px; height: 28px; border-radius: 6.5px; background: Theme.acc;
+                        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; }
+                    }
                     Text { text: "MediaGrab"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
                 }
                 Rectangle {
@@ -89,7 +92,7 @@ export component MainWindow inherits Window {
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
-                        animate background { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                        animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                         Icon { name: "sun"; x: 8px; y: 8px; opacity: Theme.idx == 1 ? 0 : 1;
                             rot: Theme.idx == 1 && !Theme.reduce ? -60deg : 0deg;
                             sc: Theme.idx == 1 && !Theme.reduce ? 0.6 : 1.0;
@@ -107,7 +110,7 @@ export component MainWindow inherits Window {
                             border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
                             tt := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: "Change theme"; color: Theme.text; font-size: Theme.fs-small; }
                         }
-                        tb := TouchArea { clicked => { AppState.theme-changed(mod(Theme.idx + 1, 4)); } }
+                        tb := TouchArea { clicked => { AppState.theme-changed(mod(Theme.idx + 1, 5)); } }
                     }
                 }
             }
@@ -127,8 +130,10 @@ export component MainWindow inherits Window {
           Rectangle {
             clip: true;
             // Ctrl+V that no text field took: go home, paste into the link box.
-            FocusScope {
+            ks := FocusScope {
               focus-on-click: false; focus-on-tab-navigation: false;
+              // A click on empty space leaves no focus; take it so Ctrl+V still works.
+              TouchArea { clicked => { ks.focus(); } }
               key-pressed(e) => {
                   if e.modifiers.control && (e.text == "v" || e.text == "V") {
                       root.go(0); AppState.paste(); AppState.paste-tick += 1; return accept;

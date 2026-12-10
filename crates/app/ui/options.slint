@@ -11,7 +11,7 @@ export component OptionsScreen inherits Screen {
     private property <[string]> limits: ["Off", "2 MB/s", "5 MB/s"];
     private property <[string]> cookies: ["None", "Chrome", "Edge", "Firefox"];
     private property <[string]> sorts: ["Off", "Channel", "Format"];
-    private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean"];
+    private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean", "Matcha"];
 
     Reveal { on: root.on; i: 0;
         Head { title: "Options"; lead: "Every setting applies to the next download.";
@@ -70,7 +70,7 @@ export component OptionsScreen inherits Screen {
                 for p[n] in AppState.presets: Rectangle {
                     height: 56px;
                     background: AppState.flash-preset == n ? Theme.blue-b : transparent;
-                    animate background { duration: Theme.d(600ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(600ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s3; spacing: Theme.s2;
                         VerticalLayout { alignment: center;
                             Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }

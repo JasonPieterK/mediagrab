@@ -1,4 +1,4 @@
-"""Render assets/icon.ico from the shapes in assets/logo/app.svg (PIL only)."""
+"""Render assets/icon.ico, icon.png and logo/glyph.png from the shapes in assets/logo/app.svg (PIL only)."""
 import math
 from PIL import Image, ImageDraw
 
@@ -18,10 +18,11 @@ def strokes():
     return [left, right, head]
 
 
-def render():
+def render(bg=True):
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * K, fill=(35, 131, 226, 255))
+    if bg:
+        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * K, fill=(35, 131, 226, 255))
     r = W * K / 2
     for pts in strokes():
         p = [((x + DX) * K, (y + DY) * K) for x, y in pts]
@@ -36,3 +37,5 @@ if __name__ == "__main__":
     sizes = [(16, 16), (32, 32), (48, 48), (256, 256)]
     big.resize((256, 256), Image.LANCZOS).save("assets/icon.ico", sizes=sizes)
     big.resize((256, 256), Image.LANCZOS).save("assets/icon.png")
+    # White glyph only; the app draws the accent tile behind it.
+    render(bg=False).resize((256, 256), Image.LANCZOS).save("assets/logo/glyph.png")

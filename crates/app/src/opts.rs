@@ -6,7 +6,7 @@ use mediagrab_core::{share, store};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
-const THEMES: [&str; 4] = ["dark", "light", "mocha", "ocean"];
+const THEMES: [&str; 5] = ["dark", "light", "mocha", "ocean", "matcha"];
 const LIMITS: [&str; 3] = ["", "2M", "5M"];
 const COOKIES: [&str; 4] = ["", "chrome", "edge", "firefox"];
 const SORTS: [&str; 3] = ["", "channel", "format"];
@@ -52,9 +52,23 @@ fn quality_idx(mode: &str, q: &str) -> i32 {
 
 pub fn set_theme(ui: &MainWindow, i: i32) {
     let t = ui.global::<Theme>();
-    t.set_prev(t.get_idx());
-    t.set_idx(i.clamp(0, 3));
-    t.set_blend(0.0);
+    let i = i.clamp(0, 4);
+    let b = t.get_blend();
+    if i == t.get_idx() {
+        return;
+    }
+    if b < 1.0 && i == t.get_prev() {
+        // Reverse mid-fade: ease-in-out is symmetric, so 1 - b keeps the same mix.
+        t.set_prev(t.get_idx());
+        t.set_blend(1.0 - b);
+    } else {
+        // shortcut: a third theme mid-fade starts from the nearer end (snap under half), keep a color snapshot if that shows.
+        if b >= 0.5 {
+            t.set_prev(t.get_idx());
+        }
+        t.set_blend(0.0);
+    }
+    t.set_idx(i);
 }
 
 /// Load saved settings into the UI.
@@ -140,7 +154,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
     };
     d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
     let t = ui.global::<Theme>();
-    d.theme = THEMES[t.get_idx().clamp(0, 3) as usize].into();
+    d.theme = THEMES[t.get_idx().clamp(0, 4) as usize].into();
     d.extra
         .insert("reduce_motion".into(), t.get_reduce().into());
     d.extra
