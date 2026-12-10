@@ -88,6 +88,6 @@ Risk: wrong build choice. This can make the installer GPL or non-free. Check the
 
 - License choice for the app (Slint terms).
 - Exact ffmpeg build and version.
-- Publisher name (`REPLACE_ME_PUBLISHER_NAME`).
+- Publisher name: "Jason Pieter Kusumajaya".
 - App GUID for the NSIS uninstall key (`REPLACE_ME_APP_ID_GUID`).
 - Code signing (`REPLACE_ME_CODESIGN_CERT`). Out of scope for now.

@@ -4,7 +4,7 @@ members = ["crates/core", "crates/app", "crates/setup"]
 
 [workspace.package]
 edition = "2021"
-authors = ["REPLACE_ME_PUBLISHER_NAME"]
+authors = ["Jason Pieter Kusumajaya"]
 version = "0.2.0"
 publish = false
 license = "MIT"
