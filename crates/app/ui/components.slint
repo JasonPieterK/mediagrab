@@ -95,6 +95,8 @@ export component IconButton inherits Rectangle {
     in property <bool> danger: false;
     in property <bool> lit: false;
     in property <bool> spin: false;
+    // Left-align the hover label for buttons at the window's left edge.
+    in property <bool> tip-start: false;
     callback clicked();
     accessible-role: button;
     accessible-label: root.tip;
@@ -115,6 +117,7 @@ export component IconButton inherits Rectangle {
     // Hover label above the button. Shown only while hovered.
     Rectangle {
         visible: ta.has-hover && root.tip != "";
+        x: root.tip-start ? 0 : (root.width - self.width) / 2;
         y: -26px; height: 22px; width: lbl.preferred-width + 2 * Theme.s2;
         border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
         lbl := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: root.tip; color: Theme.text; font-size: Theme.fs-small; }
