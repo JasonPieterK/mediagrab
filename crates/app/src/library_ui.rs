@@ -50,7 +50,7 @@ pub fn add(a: &mut App, ui: &MainWindow, url: &str, mode: Mode, quality: String)
             return true;
         }
     }
-    a.add(url, mode, quality)
+    crate::engine::route(a, url, mode, quality)
 }
 
 fn show_dup(ui: &MainWindow) {

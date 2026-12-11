@@ -71,6 +71,10 @@ pub struct Data {
     pub badges: Vec<String>,
     pub opts: Opts,
     pub stats: Stats,
+    pub sched: crate::sched::Schedule,
+    /// Jobs that were queued or running when the app closed.
+    pub pending: Vec<crate::engine::Pending>,
+    pub chan_presets: Vec<crate::engine::ChanPreset>,
     /// Last version that showed "What's new". Empty = never.
     pub seen_version: String,
     /// User turned off the release notes dialog.
@@ -96,6 +100,9 @@ impl Default for Data {
             badges: vec![],
             opts: Opts::default(),
             stats: Stats::default(),
+            sched: Default::default(),
+            pending: vec![],
+            chan_presets: vec![],
             seen_version: String::new(),
             whats_new_off: false,
             accent: 0,

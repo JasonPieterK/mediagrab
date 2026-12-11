@@ -1,4 +1,5 @@
 //! yt-dlp command building. Port of `engine.py:build_cmd`.
+use crate::subs::{sort_key, sub_args};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -60,6 +61,7 @@ pub struct Opts {
     /// File name pattern like `{channel} - {title}`. Empty = use `naming`.
     pub template: String,
     pub edit_tags: bool,
+    pub subs: crate::subs::SubOpts,
 }
 
 impl Default for Opts {
@@ -84,6 +86,7 @@ impl Default for Opts {
             shutdown: false,
             template: String::new(),
             edit_tags: false,
+            subs: Default::default(),
         }
     }
 }
@@ -164,6 +167,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "8",
         "--http-chunk-size",
         "10M",
+        "--continue",
         "--retries",
         "10",
         "--fragment-retries",
@@ -191,6 +195,9 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
     ]);
     if mode.is_audio() {
         add(&["-x", "--audio-format", mode.as_str()]);
+        if !o.subs.audio.is_empty() {
+            add(&["-S", &sort_key(&o.subs.audio, "")]);
+        }
         if mode == Mode::Mp3 {
             add(&[
                 "--audio-quality",
@@ -235,7 +242,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
             "-f",
             &f,
             "-S",
-            "ext:mp4:m4a",
+            &sort_key(&o.subs.audio, "ext:mp4:m4a"),
             "--merge-output-format",
             "mp4",
         ]);
@@ -251,6 +258,9 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
             ]);
         }
     }
+    // After `extras`, so its default subtitle flags do not win.
+    let subs = sub_args(&o.subs, mode == Mode::Mp4);
+    add(&subs.iter().map(String::as_str).collect::<Vec<_>>());
     if !o.trim.is_empty() {
         add(&[
             "--download-sections",
@@ -410,6 +420,22 @@ mod tests {
             &build_cmd("yt", "U", &g, true),
             &["--playlist-items", "1,3"]
         ));
+    }
+    #[test]
+    fn subs_audio_lang_and_continue() {
+        let mut g = cfg(Mode::Mp4);
+        g.opts.extras = true;
+        g.opts.subs.lang = "id".into();
+        g.opts.subs.audio = "es".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(&c, &["--continue"]));
+        assert!(has(&c, &["-S", "lang:es,ext:mp4:m4a"]));
+        let last = c.iter().rposition(|x| x == "--sub-langs").unwrap();
+        assert_eq!(c[last + 1], "id.*");
+        let mut a = cfg(Mode::Mp3);
+        a.opts.subs = g.opts.subs.clone();
+        let c = build_cmd("yt", "U", &a, false);
+        assert!(has(&c, &["-S", "lang:es"]) && !has(&c, &["--write-subs"]));
     }
     #[test]
     fn playlist_detect() {

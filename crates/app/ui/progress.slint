@@ -6,6 +6,7 @@ import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 import { Shell } from "shell.slint";
 import { EmptyState, JobDetail } from "overlays.slint";
+import { ScheduleRow } from "engine.slint";
 
 export component ProgressScreen inherits Screen {
     private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent"];
@@ -30,7 +31,8 @@ export component ProgressScreen inherits Screen {
             if Shell.job-sel >= 0 && Shell.job-sel < AppState.jobs.length: JobDetail { job: AppState.jobs[Shell.job-sel]; n: Shell.job-sel; count: AppState.jobs.length; }
         } }
     }
-    Reveal { on: root.on; i: 2;
+    Reveal { on: root.on; i: 2; ScheduleRow { } }
+    Reveal { on: root.on; i: 3;
         VerticalLayout { spacing: Theme.s3;
             H2 { text: "WHEN THE QUEUE ENDS"; }
             Card { VerticalLayout {

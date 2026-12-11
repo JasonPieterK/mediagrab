@@ -1,0 +1,163 @@
+// Download engine screens: subtitles and audio language, schedule, playlist picker, resume bar, channel presets.
+import { Theme } from "theme.slint";
+import { Icon, IconButton, Button, Chip, Card, Field, OptRow, SwitchRow } from "components.slint";
+import { H2 } from "screen.slint";
+import { AppState } from "state.slint";
+
+export struct PlRow { title: string, dur: string, on: bool }
+export struct CpRow { name: string, desc: string }
+
+export global EngineState {
+    // subtitle language: index into none, auto, en, id, es, fr, de, ja, ko, zh
+    in-out property <int> sub-lang: 0;
+    in-out property <bool> sub-burn: false;
+    // audio language: index into default, en, id, es, fr, de, ja, ko, zh
+    in-out property <int> audio-lang: 0;
+    // schedule
+    in-out property <string> sched-time: "";
+    in-out property <bool> sched-idle: false;
+    in-out property <bool> sched-wifi: false;
+    in-out property <bool> sched-armed: false;
+    in property <string> sched-text;
+    // playlist picker
+    in-out property <bool> pl-open: false;
+    in-out property <bool> pl-busy: false;
+    in-out property <[PlRow]> pl-rows;
+    in property <string> pl-count;
+    // resume offer
+    in-out property <bool> resume-open: false;
+    in property <int> resume-n;
+    // channel presets
+    in property <[CpRow]> cp-rows;
+
+    callback sched-set(); callback sched-cancel();
+    callback pl-toggle(int); callback pl-all(); callback pl-none(); callback pl-confirm(); callback pl-cancel();
+    callback resume-go(); callback resume-dismiss();
+    callback cp-save(); callback cp-delete(int);
+}
+
+// Options page: subtitle and audio language.
+export component SubsCard inherits VerticalLayout {
+    private property <[string]> subs: ["None", "Auto", "en", "id", "es", "fr", "de", "ja", "ko", "zh"];
+    private property <[string]> audios: ["Default", "en", "id", "es", "fr", "de", "ja", "ko", "zh"];
+    spacing: Theme.s3;
+    H2 { text: "SUBTITLES AND AUDIO"; }
+    Card { VerticalLayout {
+        VerticalLayout { padding: Theme.s4; spacing: Theme.s2;
+            Text { text: "Subtitles (MP4)"; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
+            Text { text: "Auto uses auto captions in the audio language, or English."; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; }
+            HorizontalLayout { spacing: Theme.s2; alignment: start;
+                for nm[n] in subs: Chip { text: nm; selected: EngineState.sub-lang == n; clicked => { EngineState.sub-lang = n; AppState.opts-changed(); } }
+            }
+        }
+        SwitchRow { icon: "subtitles"; title: "Burn in"; sub: "Draw the subtitles into the picture. Off saves a .srt file."; checked <=> EngineState.sub-burn; toggled => { AppState.opts-changed(); } }
+        VerticalLayout { padding: Theme.s4; spacing: Theme.s2;
+            Text { text: "Audio language"; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
+            Text { text: "For videos with several audio tracks. Falls back to the default track."; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; }
+            HorizontalLayout { spacing: Theme.s2; alignment: start;
+                for nm[n] in audios: Chip { text: nm; selected: EngineState.audio-lang == n; clicked => { EngineState.audio-lang = n; AppState.opts-changed(); } }
+            }
+        }
+    } }
+}
+
+// Queue page: start the queue at a set time.
+export component ScheduleRow inherits VerticalLayout {
+    spacing: Theme.s3;
+    H2 { text: "SCHEDULE"; }
+    Card { VerticalLayout {
+        if EngineState.sched-armed: OptRow { icon: "timer"; title: EngineState.sched-text; sub: "The queue starts by itself.";
+            Button { text: "Cancel"; icon: "x"; clicked => { EngineState.sched-cancel(); } } }
+        if !EngineState.sched-armed: OptRow { icon: "timer"; title: "Start the queue at"; sub: "24 hour time, like 23:30";
+            HorizontalLayout { spacing: Theme.s2;
+                Field { width: 90px; placeholder: "23:30"; text <=> EngineState.sched-time; }
+                Button { text: "Set"; icon: "check"; clicked => { EngineState.sched-set(); } }
+            } }
+        if !EngineState.sched-armed: SwitchRow { icon: "browser"; title: "Only on an unmetered connection"; sub: "Waits while Windows marks the network as metered"; checked <=> EngineState.sched-wifi; }
+        if !EngineState.sched-armed: SwitchRow { icon: "user-sound"; title: "Only when idle"; sub: "Waits until there was no input for 5 minutes"; checked <=> EngineState.sched-idle; }
+    } }
+}
+
+// Top bar after a restart with unfinished downloads.
+export component ResumeBar inherits Rectangle {
+    visible: EngineState.resume-open;
+    height: EngineState.resume-open ? 48px : 0px;
+    background: Theme.blue-b;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: Theme.s5; padding-right: Theme.s4; spacing: Theme.s3;
+        Text { text: "Resume " + EngineState.resume-n + " unfinished downloads"; color: Theme.text; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+        VerticalLayout { alignment: center; Button { text: "Not now"; ghost: true; clicked => { EngineState.resume-dismiss(); } } }
+        VerticalLayout { alignment: center; Button { text: "Resume"; icon: "play"; primary: true; clicked => { EngineState.resume-go(); } } }
+    }
+}
+
+// Checklist dialog for playlist links.
+export component PlaylistPicker inherits Rectangle {
+    visible: EngineState.pl-open;
+    background: #00000080;
+    TouchArea { }
+    Rectangle {
+        width: 520px; height: min(parent.height - 2 * Theme.s5, 520px);
+        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        accessible-role: groupbox;
+        accessible-label: "Choose playlist items";
+        VerticalLayout {
+            padding: Theme.s5; spacing: Theme.s3;
+            Text { text: "Choose items"; color: Theme.text; font-size: 18px; font-weight: 700; }
+            HorizontalLayout { spacing: Theme.s2;
+                Text { text: EngineState.pl-busy ? "Reading the playlist..." : EngineState.pl-count; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
+                Button { text: "Select all"; ghost: true; clicked => { EngineState.pl-all(); } }
+                Button { text: "None"; ghost: true; clicked => { EngineState.pl-none(); } }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            Flickable {
+                vertical-stretch: 1; content-height: rows.preferred-height;
+                rows := VerticalLayout {
+                    for r[n] in EngineState.pl-rows: Rectangle {
+                        height: 36px; background: ta.has-hover ? Theme.hover : transparent;
+                        accessible-role: checkbox; accessible-label: r.title; accessible-checkable: true; accessible-checked: r.on;
+                        accessible-action-default => { EngineState.pl-toggle(n); }
+                        HorizontalLayout { padding-left: Theme.s2; padding-right: Theme.s2; spacing: Theme.s3;
+                            VerticalLayout { alignment: center;
+                                Rectangle {
+                                    width: 18px; height: 18px; border-radius: 4px; border-width: 1px;
+                                    border-color: r.on ? Theme.acc : Theme.line; background: r.on ? Theme.acc : transparent;
+                                    if r.on: Icon { name: "check"; size: 14px; x: 2px; y: 2px; tint: #ffffff; }
+                                }
+                            }
+                            Text { text: (n + 1) + ". " + r.title; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            Text { text: r.dur; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; }
+                        }
+                        ta := TouchArea { clicked => { EngineState.pl-toggle(n); } }
+                    }
+                }
+            }
+            HorizontalLayout { spacing: Theme.s3; alignment: end;
+                Button { text: "Cancel"; clicked => { EngineState.pl-cancel(); } }
+                Button { text: "Add to queue"; icon: "download-simple"; primary: true; clicked => { EngineState.pl-confirm(); } }
+            }
+        }
+    }
+}
+
+// Options page: presets that apply when a link from that channel is queued.
+export component ChanPresets inherits VerticalLayout {
+    spacing: Theme.s3;
+    H2 { text: "CHANNEL PRESETS"; }
+    Card { VerticalLayout {
+        OptRow { icon: "bookmark-simple"; title: "Save for a channel"; sub: "Uses the link in the Download box (or the first queued job), plus the current format, quality and folder";
+            Button { text: "Save"; icon: "plus"; clicked => { EngineState.cp-save(); } } }
+        if EngineState.cp-rows.length == 0: Rectangle { height: 48px; Text { text: "No channel presets yet."; color: Theme.muted; font-size: Theme.fs; } }
+        for p[n] in EngineState.cp-rows: Rectangle {
+            height: 56px;
+            HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s3; spacing: Theme.s2;
+                VerticalLayout { alignment: center;
+                    Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
+                    Text { text: p.desc; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+                }
+                VerticalLayout { alignment: center; IconButton { icon: "trash"; danger: true; clicked => { EngineState.cp-delete(n); } } }
+            }
+        }
+    } }
+}

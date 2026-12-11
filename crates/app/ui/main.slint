@@ -11,8 +11,9 @@ import { WhatsNew } from "whats-new.slint";
 import { Shell, PalItem } from "shell.slint";
 import { Palette, UndoToast, DropOverlay } from "overlays.slint";
 import { LibState, LibDialogs } from "library.slint";
+import { EngineState, ResumeBar, PlaylistPicker, PlRow, CpRow } from "engine.slint";
 export { MiniPlayer } from "mini.slint";
-export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem, LibState }
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -144,6 +145,7 @@ export component MainWindow inherits Window {
             }
         }
         VerticalLayout {
+          ResumeBar { }
           if AppState.upd-version != "": Rectangle {
             background: Theme.blue-b; height: 48px;
             HorizontalLayout {
@@ -255,4 +257,5 @@ export component MainWindow inherits Window {
     if Shell.pal-open: Palette { }
     WhatsNew { closed => { ks.focus(); } }
     LibDialogs { }
+    PlaylistPicker { }
 }

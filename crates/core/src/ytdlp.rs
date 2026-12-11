@@ -92,7 +92,7 @@ fn run_prog(prog: &str, args: &[&str], secs: u64) -> String {
     }
 }
 
-fn run(exe: &str, args: &[&str], secs: u64) -> String {
+pub(crate) fn run(exe: &str, args: &[&str], secs: u64) -> String {
     let mut a = vec!["--no-warnings"];
     a.extend(args);
     run_prog(exe, &a, secs)

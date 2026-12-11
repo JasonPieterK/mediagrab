@@ -2,11 +2,14 @@
 //! Windows-only calls sit behind `cfg(windows)`, so this crate builds and tests on Linux.
 
 pub mod cmd;
+pub mod engine;
 pub mod job;
 pub mod library;
 pub mod lyrics;
+pub mod sched;
 pub mod share;
 pub mod store;
+pub mod subs;
 pub mod system;
 pub mod tags;
 pub mod update;

@@ -90,6 +90,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
     lib.set_o_template(o.template.as_str().into());
     lib.set_o_edit_tags(o.edit_tags);
     crate::library_ui::template_preview(ui);
+    crate::engine::apply_subs(ui, &o.subs);
     st.set_o_dest(
         if o.dest.is_empty() {
             store::downloads_dir().display().to_string()
@@ -163,6 +164,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         shutdown: st.get_o_shutdown(),
         template: ui.global::<LibState>().get_o_template().trim().to_string(),
         edit_tags: ui.global::<LibState>().get_o_edit_tags(),
+        subs: crate::engine::collect_subs(ui),
     };
     d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
     let t = ui.global::<Theme>();

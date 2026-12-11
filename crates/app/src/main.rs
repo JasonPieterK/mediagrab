@@ -2,6 +2,7 @@
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
 mod library_ui;
+mod engine;
 mod opts;
 mod shell;
 mod tray;
@@ -352,6 +353,7 @@ fn main() -> Result<(), slint::PlatformError> {
         last_clip: String::new(),
         share: None,
         toast_timer: Timer::default(),
+        eng: Default::default(),
     };
     opts::apply(&ui, &app.data);
     refresh_history(&ui, &app);
@@ -365,6 +367,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         st.set_page(p.clamp(0, 3));
     }
+    engine::init(&ui);
     st.set_version(env!("CARGO_PKG_VERSION").into());
     whats_new(&ui);
     library_ui::init(&ui);
