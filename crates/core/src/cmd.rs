@@ -177,7 +177,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "--print",
         "before_dl:T|%(playlist_index|)s|%(n_entries|)s|%(title)s",
         "--print",
-        "after_move:F|%(webpage_url)s|%(filepath)s|%(title)s",
+        "after_move:F|%(webpage_url)s|%(filepath)s|%(title)s\t%(channel,uploader|)s",
         "--progress-template",
         PROGRESS,
     ]);

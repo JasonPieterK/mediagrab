@@ -1,0 +1,47 @@
+// "Your year" card dialog. The card is a fixed size so it can be saved as an image.
+import { Theme } from "theme.slint";
+import { Button } from "components.slint";
+import { WrappedState } from "fun.slint";
+
+export component WrappedDialog inherits Rectangle {
+    visible: self.opacity > 0;
+    opacity: WrappedState.open ? 1 : 0;
+    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    background: #00000080;
+    TouchArea { clicked => { WrappedState.open = false; } }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { WrappedState.open = false; return accept; }
+            reject
+        }
+    }
+    changed visible => { if self.visible { fs.focus(); } }
+    Rectangle {
+        width: WrappedState.card-w; height: WrappedState.total-h;
+        TouchArea { }
+        Rectangle {
+            y: 0; height: WrappedState.card-h;
+            background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+            accessible-role: groupbox;
+            accessible-label: "Your " + WrappedState.year + " on MediaGrab";
+            Rectangle { x: 0; y: 0; height: 4px; background: Theme.acc; }
+            Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: Theme.fs-small; font-weight: 600; }
+            Text { x: Theme.s5; y: Theme.s5 + 18px; text: "Your " + WrappedState.year; color: Theme.text; font-size: 28px; font-weight: 700; }
+            for s[n] in WrappedState.stats: Rectangle {
+                x: Theme.s5 + mod(n, 3) * (160px + Theme.s4); y: 96px + floor(n / 3) * (88px + Theme.s3);
+                width: 160px; height: 88px; border-radius: Theme.r2; background: Theme.hover;
+                VerticalLayout {
+                    padding: Theme.s3; spacing: Theme.s1; alignment: center;
+                    Text { text: s.label; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+                    Text { text: s.value; color: Theme.text; font-size: 20px; font-weight: 700; overflow: elide; }
+                    Text { text: s.sub; color: Theme.muted; font-size: Theme.fs-small; overflow: elide; }
+                }
+            }
+        }
+        HorizontalLayout {
+            y: WrappedState.card-h + Theme.s3; height: 40px; spacing: Theme.s2; alignment: end;
+            Button { text: "Save as image"; icon: "image"; primary: true; clicked => { WrappedState.save-image(); } }
+            Button { text: "Close"; clicked => { WrappedState.open = false; } }
+        }
+    }
+}

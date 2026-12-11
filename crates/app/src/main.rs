@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
+mod fun;
 mod opts;
 
 slint::include_modules!();
@@ -55,7 +56,7 @@ fn size_text(b: u64) -> String {
     }
 }
 
-fn day_text(d: &str) -> String {
+pub fn day_text(d: &str) -> String {
     const M: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
@@ -157,7 +158,7 @@ fn open_file(p: &str, select: bool) {
 }
 
 /// Fetch and decode a YouTube thumbnail off the UI thread, then put it in result row `n` if it still shows `id`.
-fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
+pub fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
     std::thread::spawn(move || {
         let Ok(img) = image::load_from_memory(&ytdlp::thumbnail_bytes(&id)) else {
             return;
@@ -285,6 +286,7 @@ fn main() -> Result<(), slint::PlatformError> {
     opts::apply(&ui, &app.data);
     refresh_history(&ui, &app);
     APP.with(|a| *a.borrow_mut() = Some(app));
+    fun::init(&ui);
     let st = ui.global::<AppState>();
     // For scripts/shots/capture.ps1: open on a given page.
     if let Some(p) = std::env::var("MEDIAGRAB_START_PAGE")

@@ -4,6 +4,8 @@ import { Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.s
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { FunState } from "fun.slint";
+import { RaceView } from "race.slint";
 
 export component ProgressScreen inherits Screen {
     private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent"];
@@ -11,12 +13,15 @@ export component ProgressScreen inherits Screen {
         Head {
             title: "Queue";
             lead: AppState.n-running + " running, " + AppState.n-paused + " paused, " + AppState.n-failed + " failed. Parallel: " + AppState.o-parallel + ".";
+            Button { text: FunState.race ? "List view" : "Race view"; icon: "speedometer"; clicked => { FunState.race = !FunState.race; FunState.race-changed(); } }
             Button { text: "Pause all"; icon: "pause"; clicked => { AppState.pause-all(); } }
             Button { text: "Cancel all"; icon: "stop"; clicked => { AppState.cancel-all(); } }
         }
     }
     Reveal { on: root.on; i: 1;
-        Card { VerticalLayout {
+        VerticalLayout {
+        if FunState.race: RaceView { }
+        if !FunState.race: Card { VerticalLayout {
             if AppState.jobs.length == 0: Rectangle { height: 72px; Text { text: "No jobs yet. Add links on the Download page."; color: Theme.muted; font-size: Theme.fs; } }
             for j[n] in AppState.jobs: JobRow {
                 job: j; i: n;
@@ -25,6 +30,7 @@ export component ProgressScreen inherits Screen {
                 retry => { AppState.retry-job(n); }
             }
         } }
+        }
     }
     Reveal { on: root.on; i: 2;
         VerticalLayout { spacing: Theme.s3;

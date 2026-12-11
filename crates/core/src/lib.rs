@@ -2,6 +2,7 @@
 //! Windows-only calls sit behind `cfg(windows)`, so this crate builds and tests on Linux.
 
 pub mod cmd;
+pub mod fun;
 pub mod job;
 pub mod lyrics;
 pub mod share;

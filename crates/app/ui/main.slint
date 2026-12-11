@@ -8,7 +8,9 @@ import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
 import { HistoryScreen } from "history.slint";
 import { WhatsNew } from "whats-new.slint";
-export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem }
+import { WrappedDialog } from "wrapped.slint";
+import { FunState, WrappedState, WrapStat } from "fun.slint";
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, FunState, WrappedState, WrapStat }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -189,4 +191,5 @@ export component MainWindow inherits Window {
     }
 
     WhatsNew { }
+    WrappedDialog { }
 }

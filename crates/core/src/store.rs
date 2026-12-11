@@ -38,6 +38,7 @@ pub struct Entry {
     pub fmt: String,
     pub date: String,
     pub size: u64,
+    pub channel: String,
 }
 
 /// A finished file from a job.
@@ -46,6 +47,8 @@ pub struct FileRec {
     pub url: String,
     pub path: String,
     pub title: String,
+    #[serde(default)]
+    pub channel: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -61,6 +64,8 @@ pub struct Data {
     pub stats: Stats,
     /// Last version that showed "What's new". Empty = never.
     pub seen_version: String,
+    /// Queue shows lanes with runners instead of rows.
+    pub race_view: bool,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -78,6 +83,7 @@ impl Default for Data {
             opts: Opts::default(),
             stats: Stats::default(),
             seen_version: String::new(),
+            race_view: false,
             extra: Map::new(),
         }
     }
@@ -218,6 +224,7 @@ pub fn record_on(
             fmt: mode.to_uppercase(),
             date: now.clone(),
             size,
+            channel: f.channel.clone(),
         });
     }
     st.playlists += playlists;
@@ -259,6 +266,7 @@ mod tests {
                 url: "u".into(),
                 path: format!("p{i}"),
                 title: format!("t{i}"),
+                ..Default::default()
             })
             .collect()
     }

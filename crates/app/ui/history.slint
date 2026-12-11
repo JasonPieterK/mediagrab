@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { WrappedState } from "fun.slint";
 import { ListView } from "std-widgets.slint";
 
 component Stat inherits LiftCard {
@@ -26,6 +27,7 @@ export component HistoryScreen inherits Screen {
 
     r0 := Reveal { on: root.on; i: 0;
         Head { title: "History"; lead: "Every file you downloaded.";
+            Button { text: "Wrapped"; icon: "star"; clicked => { WrappedState.show(); } }
             Button { text: "Phone share"; icon: "qr-code"; clicked => { AppState.share(); } }
             Button { text: "Export CSV"; icon: "export"; clicked => { AppState.export-csv(); } }
         }

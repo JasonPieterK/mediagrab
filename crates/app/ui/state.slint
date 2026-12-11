@@ -9,6 +9,8 @@ export struct JobItem {
     removing: bool,
     // first saved file, set when done
     path: string,
+    // fastest of two or more running jobs (race view crown)
+    fast: bool,
 }
 export struct HistItem { title: string, fmt: string, date: string, size: string, path: string }
 export struct PresetItem { name: string, desc: string }
