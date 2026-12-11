@@ -1,0 +1,103 @@
+// v0.5.0 Library: history filters, naming template option, duplicate and tag dialogs.
+import { Theme } from "theme.slint";
+import { Button, Field, Segmented, SwitchRow, OptRow } from "components.slint";
+import { AppState } from "state.slint";
+
+export global LibState {
+    // history filters
+    in-out property <string> hist-q;
+    in-out property <int> hist-fmt;
+    in-out property <int> hist-days;
+    callback hist-changed();
+    callback hist-remove(int);
+    callback hist-again(int);
+    // options
+    in-out property <string> o-template;
+    in-out property <bool> o-edit-tags;
+    in property <string> tpl-preview;
+    in property <string> tpl-err;
+    callback template-edited();
+    // duplicate prompt
+    in-out property <bool> dup-open;
+    in property <string> dup-msg;
+    in property <bool> dup-has-file;
+    callback dup-open-file();
+    callback dup-again();
+    callback dup-skip();
+    // tag editor
+    in-out property <bool> tag-open;
+    in property <string> tag-file;
+    in property <bool> tag-cover-ok;
+    in-out property <string> tag-title;
+    in-out property <string> tag-artist;
+    in-out property <string> tag-album;
+    in-out property <string> tag-cover;
+    callback tag-pick-cover();
+    callback tag-save();
+    callback tag-skip();
+}
+
+export component HistFilters inherits HorizontalLayout {
+    spacing: Theme.s3;
+    Field { width: 220px; placeholder: "Search titles"; text <=> LibState.hist-q; edited => { LibState.hist-changed(); } }
+    Segmented { items: ["All", "MP3", "MP4", "FLAC", "Other"]; seg-w: 56px; current <=> LibState.hist-fmt; selected => { LibState.hist-changed(); } }
+    Segmented { items: ["Any date", "7 days", "30 days"]; seg-w: 74px; current <=> LibState.hist-days; selected => { LibState.hist-changed(); } }
+}
+
+// Naming pattern and tag editor switch, shown on the Options page.
+export component LibraryOptions inherits Rectangle {
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        OptRow { icon: "note-pencil"; title: "File name pattern"; sub: "Tokens: {channel} {title} {date} {id} {ext}. Empty uses the naming choice above.";
+            Field { width: 240px; placeholder: "{channel} - {title}"; text <=> LibState.o-template; edited => { LibState.template-edited(); AppState.opts-changed(); } } }
+        Rectangle { height: 28px;
+            Text { x: Theme.s4; width: parent.width - 2 * Theme.s4; height: parent.height; vertical-alignment: center; overflow: elide; font-size: Theme.fs-small;
+                text: LibState.tpl-err != "" ? LibState.tpl-err : LibState.tpl-preview != "" ? "Example: " + LibState.tpl-preview : "";
+                color: LibState.tpl-err != "" ? Theme.red-f : Theme.gray; }
+        }
+        SwitchRow { icon: "music-note"; title: "Edit tags before saving"; sub: "Fix title, artist, album and cover after each music download"; checked <=> LibState.o-edit-tags; toggled => { AppState.opts-changed(); } }
+    }
+}
+
+component Modal inherits Rectangle {
+    in property <bool> open;
+    in property <length> w: 380px;
+    visible: self.opacity > 0;
+    opacity: open ? 1 : 0;
+    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    background: #00000080;
+    TouchArea { }
+    Rectangle {
+        width: root.w; height: lay.preferred-height;
+        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        TouchArea { }
+        lay := VerticalLayout { padding: Theme.s5; spacing: Theme.s3; @children }
+    }
+}
+
+export component LibDialogs inherits Rectangle {
+    Modal { open: LibState.dup-open;
+        Text { text: "Already downloaded"; color: Theme.text; font-size: 18px; font-weight: 700; }
+        Text { text: LibState.dup-msg; color: Theme.gray; wrap: word-wrap; }
+        HorizontalLayout { spacing: Theme.s2; padding-top: Theme.s2; alignment: end;
+            Button { text: "Skip"; clicked => { LibState.dup-skip(); } }
+            if LibState.dup-has-file: Button { text: "Open file"; clicked => { LibState.dup-open-file(); } }
+            Button { text: "Download again"; primary: true; clicked => { LibState.dup-again(); } }
+        }
+    }
+    Modal { open: LibState.tag-open; w: 420px;
+        Text { text: "Edit tags"; color: Theme.text; font-size: 18px; font-weight: 700; }
+        Text { text: LibState.tag-file; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
+        Field { placeholder: "Title"; text <=> LibState.tag-title; }
+        Field { placeholder: "Artist"; text <=> LibState.tag-artist; }
+        Field { placeholder: "Album"; text <=> LibState.tag-album; }
+        if LibState.tag-cover-ok: HorizontalLayout { spacing: Theme.s2;
+            Button { text: "Replace cover"; icon: "image"; clicked => { LibState.tag-pick-cover(); } }
+            Text { text: LibState.tag-cover == "" ? "Keeps the current cover" : "New cover chosen"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; }
+        }
+        HorizontalLayout { spacing: Theme.s2; padding-top: Theme.s2; alignment: end;
+            Button { text: "Skip"; clicked => { LibState.tag-skip(); } }
+            Button { text: "Save tags"; primary: true; clicked => { LibState.tag-save(); } }
+        }
+    }
+}

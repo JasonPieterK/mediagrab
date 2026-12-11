@@ -118,7 +118,7 @@ impl App {
         let Some(exe) = self.exe.clone() else { return };
         let cfg = self.config(&self.entries[i]);
         let e = &mut self.entries[i];
-        let mut job = Job::new(&exe, &e.url, &cfg, false);
+        let mut job = Job::new(&exe, &e.url, &cfg, crate::library_ui::take_force(&e.url));
         if job.start().is_err() {
             e.st = St::Error;
             e.snap.err = "Could not start yt-dlp.".into();
@@ -226,6 +226,9 @@ impl App {
                         );
                     }
                 });
+            }
+            if self.data.opts.edit_tags && mode.is_audio() {
+                crate::library_ui::queue_tags(self, ui, &snap.files);
             }
             crate::refresh_history(ui, self);
         }

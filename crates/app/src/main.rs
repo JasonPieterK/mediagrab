@@ -1,13 +1,14 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
+mod library_ui;
 mod opts;
 
 slint::include_modules!();
 
 use app::App;
 use mediagrab_core::cmd::{is_playlist, Mode};
-use mediagrab_core::{share, store, system, ytdlp};
+use mediagrab_core::{library, share, store, system, ytdlp};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -71,16 +72,22 @@ fn day_text(d: &str) -> String {
 
 pub fn refresh_history(ui: &MainWindow, a: &App) {
     let st = ui.global::<AppState>();
-    let hist: Vec<HistItem> = a
-        .data
-        .history
-        .iter()
-        .map(|h| HistItem {
-            title: h.title.as_str().into(),
-            fmt: h.fmt.as_str().into(),
-            date: day_text(&h.date).into(),
-            size: size_text(h.size).into(),
-            path: h.path.as_str().into(),
+    let lib = ui.global::<LibState>();
+    let fmt = ["", "MP3", "MP4", "FLAC", "OTHER"][lib.get_hist_fmt().clamp(0, 4) as usize];
+    let days = [0, 7, 30][lib.get_hist_days().clamp(0, 2) as usize];
+    let shown = library::filter_history(&a.data.history, &lib.get_hist_q(), fmt, days, store::today());
+    let hist: Vec<HistItem> = shown
+        .into_iter()
+        .map(|i| {
+            let h = &a.data.history[i];
+            HistItem {
+                title: h.title.as_str().into(),
+                fmt: h.fmt.as_str().into(),
+                date: day_text(&h.date).into(),
+                size: size_text(h.size).into(),
+                path: h.path.as_str().into(),
+                idx: i as i32,
+            }
         })
         .collect();
     st.set_hist(ModelRc::new(VecModel::from(hist)));
@@ -188,7 +195,7 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     let n = text
         .lines()
         .flat_map(|l| l.split_whitespace())
-        .filter(|w| a.add(w, mode, q.clone()))
+        .filter(|w| library_ui::add(a, ui, w, mode, q.clone()))
         .count();
     if n > 0 && a.data.opts.preview {
         if let (Some(exe), Some(url)) = (
@@ -295,6 +302,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     st.set_version(env!("CARGO_PKG_VERSION").into());
     whats_new(&ui);
+    library_ui::init(&ui);
     st.on_check_update(|| app::check_app_update(false));
     st.on_install_update(app::install_app_update);
     if st.get_o_auto_update() {

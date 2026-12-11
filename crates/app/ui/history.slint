@@ -4,6 +4,7 @@ import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "componen
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 import { ListView } from "std-widgets.slint";
+import { LibState, HistFilters } from "library.slint";
 
 component Stat inherits LiftCard {
     in property <string> icon; in property <string> label; in property <string> value;
@@ -21,7 +22,7 @@ export component HistoryScreen inherits Screen {
     // Motion 33: numbers count up over 700 ms with an ease-out cubic. The page opens with `on` false.
     private property <float> e: root.on ? 1.0 : 0.0;
     // The ListView owns scrolling: it fills the page height left under the blocks above, so the outer Screen does not scroll.
-    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px);
+    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px - 32px - Theme.s3);
     animate e { duration: Theme.d(700ms); easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
 
     r0 := Reveal { on: root.on; i: 0;
@@ -48,15 +49,16 @@ export component HistoryScreen inherits Screen {
     Reveal { on: root.on; i: 3;
         VerticalLayout { spacing: Theme.s3;
             h2 := H2 { text: "RECENT FILES"; }
+            HistFilters { }
             Card { VerticalLayout {
                 HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; height: 32px; spacing: Theme.s3;
                     Text { text: "Title"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
                     Text { text: "Format"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 64px; }
                     Text { text: "Date"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
                     Text { text: "Size"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
-                    Rectangle { width: 28px; }
+                    Rectangle { width: 3 * 28px + 2 * Theme.s3; }
                 }
-                if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
+                if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: LibState.hist-q != "" || LibState.hist-fmt != 0 || LibState.hist-days != 0 ? "No files match." : "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
                 if AppState.hist.length > 0: ListView { height: min(AppState.hist.length * 48px, root.list-h);
                 for h in AppState.hist: Rectangle {
                     height: 48px; background: rta.has-hover ? Theme.hover : transparent;
@@ -69,6 +71,8 @@ export component HistoryScreen inherits Screen {
                         Text { text: h.date; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
                         Text { text: h.size; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
                         VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
+                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "download-simple"; tip: "Download again"; lit: rta.has-hover; clicked => { LibState.hist-again(h.idx); } } }
+                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "trash"; tip: "Remove from list"; danger: true; lit: rta.has-hover; clicked => { LibState.hist-remove(h.idx); } } }
                     }
                 } }
             } }

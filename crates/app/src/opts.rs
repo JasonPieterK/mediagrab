@@ -1,6 +1,6 @@
 //! Map between UI properties, `data.json` options and presets.
 use crate::app::App;
-use crate::{AppState, MainWindow, PresetItem, Theme};
+use crate::{AppState, LibState, MainWindow, PresetItem, Theme};
 use mediagrab_core::cmd::Opts;
 use mediagrab_core::{share, store};
 use serde_json::{json, Value};
@@ -9,7 +9,7 @@ use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecMo
 const THEMES: [&str; 5] = ["dark", "light", "mocha", "ocean", "matcha"];
 const LIMITS: [&str; 3] = ["", "2M", "5M"];
 const COOKIES: [&str; 4] = ["", "chrome", "edge", "firefox"];
-const SORTS: [&str; 3] = ["", "channel", "format"];
+const SORTS: [&str; 4] = ["", "channel", "format", "month"];
 const NAMING: [&str; 9] = [
     "youtube",
     "song",
@@ -86,6 +86,10 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
     st.set_o_preview(o.preview);
     st.set_o_trim(o.trim.as_str().into());
     st.set_o_shutdown(o.shutdown);
+    let lib = ui.global::<LibState>();
+    lib.set_o_template(o.template.as_str().into());
+    lib.set_o_edit_tags(o.edit_tags);
+    crate::library_ui::template_preview(ui);
     st.set_o_dest(
         if o.dest.is_empty() {
             store::downloads_dir().display().to_string()
@@ -138,7 +142,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         chapters: st.get_o_chapters(),
         lyrics: st.get_o_lyrics(),
         normalize: st.get_o_normalize(),
-        sort: SORTS[st.get_o_sort().clamp(0, 2) as usize].into(),
+        sort: SORTS[st.get_o_sort().clamp(0, 3) as usize].into(),
         cookies: COOKIES[st.get_o_cookies().clamp(0, 3) as usize].into(),
         dest: if dest == store::downloads_dir().display().to_string() {
             String::new()
@@ -151,6 +155,8 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         preview: st.get_o_preview(),
         trim: st.get_o_trim().to_string(),
         shutdown: st.get_o_shutdown(),
+        template: ui.global::<LibState>().get_o_template().trim().to_string(),
+        edit_tags: ui.global::<LibState>().get_o_edit_tags(),
     };
     d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
     let t = ui.global::<Theme>();
