@@ -3,9 +3,11 @@
 
 pub mod cmd;
 pub mod job;
+pub mod library;
 pub mod lyrics;
 pub mod share;
 pub mod store;
 pub mod system;
+pub mod tags;
 pub mod update;
 pub mod ytdlp;

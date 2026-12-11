@@ -10,8 +10,9 @@ import { HistoryScreen } from "history.slint";
 import { WhatsNew } from "whats-new.slint";
 import { Shell, PalItem } from "shell.slint";
 import { Palette, UndoToast, DropOverlay } from "overlays.slint";
+import { LibState, LibDialogs } from "library.slint";
 export { MiniPlayer } from "mini.slint";
-export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem }
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem, LibState }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -253,4 +254,5 @@ export component MainWindow inherits Window {
 
     if Shell.pal-open: Palette { }
     WhatsNew { closed => { ks.focus(); } }
+    LibDialogs { }
 }

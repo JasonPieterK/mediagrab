@@ -4,6 +4,7 @@ import { Icon, Button, IconButton, Chip, Segmented, Card, Reveal, SwitchRow, Fie
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 import { LookRows } from "overlays.slint";
+import { LibraryOptions } from "library.slint";
 
 export component OptionsScreen inherits Screen {
     callback pick-dest();
@@ -11,7 +12,7 @@ export component OptionsScreen inherits Screen {
     private property <[string]> naming-b: ["01 - Title", "Date - Title", "Title [id]", "Safe filenames"];
     private property <[string]> limits: ["Off", "2 MB/s", "5 MB/s"];
     private property <[string]> cookies: ["None", "Chrome", "Edge", "Firefox"];
-    private property <[string]> sorts: ["Off", "Channel", "Format"];
+    private property <[string]> sorts: ["Off", "Channel", "Format", "Month"];
     private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean", "Matcha"];
 
     Reveal { on: root.on; i: 0;
@@ -46,7 +47,7 @@ export component OptionsScreen inherits Screen {
             SwitchRow { icon: "bookmark-simple"; title: "Skip known files"; sub: "Use the archive for each format"; checked <=> AppState.o-dedupe; toggled => { AppState.opts-changed(); } }
             OptRow { icon: "browser"; title: "Cookies from browser"; sub: "Use the login of one browser";
                 Segmented { items: cookies; seg-w: 72px; current <=> AppState.o-cookies; selected => { AppState.opts-changed(); } } }
-            OptRow { icon: "folder-open"; title: "Sort into folders"; sub: "By channel or by format";
+            OptRow { icon: "folder-open"; title: "Sort into folders"; sub: "By channel, format or month";
                 Segmented { items: sorts; seg-w: 72px; current <=> AppState.o-sort; selected => { AppState.opts-changed(); } } }
         } }
     }
@@ -61,6 +62,7 @@ export component OptionsScreen inherits Screen {
                     for nm[n] in naming-b: Chip { text: nm; selected: AppState.o-naming == n + 5; clicked => { AppState.o-naming = n + 5; AppState.opts-changed(); } }
                 }
             }
+            Card { LibraryOptions { } }
         }
     }
     Reveal { on: root.on; i: 4;

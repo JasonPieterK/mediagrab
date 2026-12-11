@@ -57,6 +57,9 @@ pub struct Opts {
     pub preview: bool,
     pub trim: String,
     pub shutdown: bool,
+    /// File name pattern like `{channel} - {title}`. Empty = use `naming`.
+    pub template: String,
+    pub edit_tags: bool,
 }
 
 impl Default for Opts {
@@ -79,6 +82,8 @@ impl Default for Opts {
             preview: false,
             trim: String::new(),
             shutdown: false,
+            template: String::new(),
+            edit_tags: false,
         }
     }
 }
@@ -137,12 +142,15 @@ pub fn is_playlist(url: &str) -> bool {
 pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String> {
     let o = &cfg.opts;
     let mode = cfg.mode;
-    let folder = match o.sort.as_str() {
-        "channel" => "%(channel,uploader|Unknown)s/".to_string(),
-        "format" => format!("{}/", mode.as_str().to_uppercase()),
-        _ => String::new(),
-    };
-    let (_, name, splits, name_flags) = naming(&o.naming);
+    let folder = crate::library::sort_prefix(&o.sort, mode);
+    let (_, name, mut splits, mut name_flags) = naming(&o.naming);
+    // A valid template replaces the naming choice. A bad one is ignored.
+    let tpl = crate::library::file_template(&o.template).ok();
+    if tpl.is_some() {
+        splits = false;
+        name_flags = &[];
+    }
+    let out_name = tpl.unwrap_or_else(|| format!("{name}.%(ext)s"));
     let mut c: Vec<String> = Vec::new();
     let mut add = |xs: &[&str]| c.extend(xs.iter().map(|s| s.to_string()));
     add(&[
@@ -170,7 +178,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "-P",
         &cfg.out_dir,
         "-o",
-        &format!("{folder}{name}.%(ext)s"),
+        &format!("{folder}{out_name}"),
     ]);
     add(name_flags);
     add(&[
@@ -301,6 +309,17 @@ mod tests {
     fn has(c: &[String], pair: &[&str]) -> bool {
         c.windows(pair.len())
             .any(|w| w.iter().zip(pair).all(|(a, b)| a == b))
+    }
+
+    #[test]
+    fn template_and_month_sort() {
+        let mut c = cfg(Mode::Mp3);
+        c.opts.sort = "month".into();
+        c.opts.template = "{channel} - {title}".into();
+        let cmd = build_cmd("yt", "U", &c, false);
+        assert!(has(&cmd, &["-o", "%(epoch>%Y-%m)s/%(channel,uploader|Unknown)s - %(title)s.%(ext)s"]));
+        c.opts.template = "a/{title}".into(); // bad pattern falls back to naming
+        assert!(has(&build_cmd("yt", "U", &c, false), &["-o", "%(epoch>%Y-%m)s/%(title)s.%(ext)s"]));
     }
 
     #[test]
