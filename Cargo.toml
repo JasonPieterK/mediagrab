@@ -8,3 +8,9 @@ authors = ["Jason Pieter Kusumajaya"]
 version = "0.2.4"
 publish = false
 license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
