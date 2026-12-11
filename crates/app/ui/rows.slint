@@ -45,7 +45,7 @@ export component JobRow inherits Rectangle {
     in property <JobItem> job;
     in property <bool> compact: false;
     in property <int> i: 0;
-    callback pause(); callback cancel(); callback retry();
+    callback pause(); callback cancel(); callback retry(); callback select();
     private property <length> full: compact ? 56px : (job.state == "error" ? 112px : 100px);
     private property <bool> open: job.opened && !job.removing;
     private property <bool> live: job.state == "running" || job.state == "paused";
@@ -59,7 +59,7 @@ export component JobRow inherits Rectangle {
         background: hov.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
-        hov := TouchArea { }
+        hov := TouchArea { clicked => { root.select(); } }
         VerticalLayout {
             padding: Theme.s4; padding-top: Theme.s3; padding-bottom: Theme.s3; spacing: Theme.s2;
             HorizontalLayout {

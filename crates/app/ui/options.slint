@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Icon, Button, IconButton, Chip, Segmented, Card, Reveal, SwitchRow, Field, OptRow } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { LookRows } from "overlays.slint";
 
 export component OptionsScreen inherits Screen {
     callback pick-dest();
@@ -95,6 +96,7 @@ export component OptionsScreen inherits Screen {
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
                     Segmented { items: themes; seg-w: 68px; current: Theme.idx; selected(i) => { AppState.theme-changed(i); } } }
+                LookRows { }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }

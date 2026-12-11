@@ -4,6 +4,8 @@ import { Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.s
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { Shell } from "shell.slint";
+import { EmptyState, JobDetail } from "overlays.slint";
 
 export component ProgressScreen inherits Screen {
     private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent"];
@@ -17,13 +19,15 @@ export component ProgressScreen inherits Screen {
     }
     Reveal { on: root.on; i: 1;
         Card { VerticalLayout {
-            if AppState.jobs.length == 0: Rectangle { height: 72px; Text { text: "No jobs yet. Add links on the Download page."; color: Theme.muted; font-size: Theme.fs; } }
+            if AppState.jobs.length == 0: EmptyState { icon: "queue"; text: "No jobs yet. Add links to start."; action: "Add links"; clicked => { Shell.goto-req = 0; } }
             for j[n] in AppState.jobs: JobRow {
                 job: j; i: n;
                 pause => { AppState.pause-job(n); }
                 cancel => { AppState.cancel-job(n); }
                 retry => { AppState.retry-job(n); }
+                select => { Shell.job-sel = Shell.job-sel == n ? -1 : n; }
             }
+            if Shell.job-sel >= 0 && Shell.job-sel < AppState.jobs.length: JobDetail { job: AppState.jobs[Shell.job-sel]; n: Shell.job-sel; count: AppState.jobs.length; }
         } }
     }
     Reveal { on: root.on; i: 2;

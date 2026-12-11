@@ -2,6 +2,7 @@
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
 mod opts;
+mod shell;
 
 slint::include_modules!();
 
@@ -285,6 +286,7 @@ fn main() -> Result<(), slint::PlatformError> {
     opts::apply(&ui, &app.data);
     refresh_history(&ui, &app);
     APP.with(|a| *a.borrow_mut() = Some(app));
+    shell::init(&ui);
     let st = ui.global::<AppState>();
     // For scripts/shots/capture.ps1: open on a given page.
     if let Some(p) = std::env::var("MEDIAGRAB_START_PAGE")
@@ -449,8 +451,13 @@ fn main() -> Result<(), slint::PlatformError> {
     st.on_pause_all(|| {
         with(|a| a.pause_all());
     });
-    st.on_cancel_all(|| {
-        with(|a| a.cancel_all());
+    st.on_cancel_all({
+        let w = w.clone();
+        move || {
+            if let Some(ui) = w.upgrade() {
+                shell::cancel_all(&ui);
+            }
+        }
     });
     st.on_play_chime(|| {
         with(|a| system::play_chime(&a.data.chime, true));

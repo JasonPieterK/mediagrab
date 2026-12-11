@@ -304,6 +304,7 @@ impl App {
         st.set_n_paused(n(&|e| e.st == St::Running && e.snap.paused));
         st.set_n_failed(n(&|e| e.st == St::Error));
         st.set_running(self.running);
+        crate::shell::detail(self, ui);
     }
 
     fn remove(&mut self, i: usize) {

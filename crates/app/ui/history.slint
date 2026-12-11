@@ -3,6 +3,8 @@ import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { Shell } from "shell.slint";
+import { EmptyState } from "overlays.slint";
 import { ListView } from "std-widgets.slint";
 
 component Stat inherits LiftCard {
@@ -54,11 +56,11 @@ export component HistoryScreen inherits Screen {
                     Text { text: "Format"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 64px; }
                     Text { text: "Date"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
                     Text { text: "Size"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
-                    Rectangle { width: 28px; }
+                    Rectangle { width: 60px; }
                 }
-                if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
+                if AppState.hist.length == 0: EmptyState { icon: "clock-counter-clockwise"; text: "Nothing saved yet. Finished downloads show up here."; action: "Go to Download"; clicked => { Shell.goto-req = 0; } }
                 if AppState.hist.length > 0: ListView { height: min(AppState.hist.length * 48px, root.list-h);
-                for h in AppState.hist: Rectangle {
+                for h[index] in AppState.hist: Rectangle {
                     height: 48px; background: rta.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
                     rta := TouchArea { }
@@ -68,7 +70,10 @@ export component HistoryScreen inherits Screen {
                         VerticalLayout { width: 64px; alignment: center; Pill { text: h.fmt; kind: h.fmt == "MP3" || h.fmt == "MP4" ? "blue" : "gray"; width: 52px; } }
                         Text { text: h.date; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
                         Text { text: h.size; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
-                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
+                        HorizontalLayout { width: 60px; spacing: Theme.s1; alignment: center;
+                            IconButton { icon: "folder-open"; tip: "Show folder"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } }
+                            IconButton { icon: "trash"; tip: "Remove from history"; danger: true; lit: rta.has-hover; clicked => { Shell.remove-hist(index); } }
+                        }
                     }
                 } }
             } }

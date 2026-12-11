@@ -1,0 +1,19 @@
+// State for the v0.3.0 shell: palette, undo, job detail and page requests. Kept apart from AppState.
+export struct PalItem { label: string, action: string }
+
+export global Shell {
+    // Any page can ask for a page change; the window plays the page transition and resets this to -1.
+    in-out property <int> goto-req: -1;
+    in-out property <bool> pal-open: false;
+    in-out property <[PalItem]> pal-items;
+    in-out property <int> pal-sel: 0;
+    in-out property <string> undo-text;
+    in-out property <bool> undo-on: false;
+    // Selected queue row for the detail panel, -1 = none.
+    in-out property <int> job-sel: -1;
+    in property <string> det-lines;
+    in property <string> det-size: "--";
+
+    callback pal-query(string); callback pal-run(string); callback undo();
+    callback move-job(int, int); callback remove-hist(int); callback look-changed();
+}
