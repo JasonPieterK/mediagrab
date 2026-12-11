@@ -23,14 +23,14 @@ component NavItem inherits Rectangle {
     callback clicked();
     height: 36px; border-radius: Theme.r2;
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate transform-scale { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate transform-scale { duration: Theme.d(120ms); easing: Theme.curve; }
     HorizontalLayout {
         padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s3;
         VerticalLayout { alignment: center; Icon { name: icon; tint: on || ta.has-hover ? Theme.text : Theme.gray; } }
         Text {
             text: root.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center;
             color: on || ta.has-hover ? Theme.text : Theme.gray;
-            animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(140ms); easing: Theme.curve; }
         }
         Rectangle { }
         Text { text: count; color: Theme.muted; font-size: Theme.fs-small; vertical-alignment: center; }
@@ -88,7 +88,7 @@ export component MainWindow inherits Window {
     HorizontalLayout {
         Rectangle {
             width: 216px; background: Theme.hover;
-            animate background { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate background { duration: Theme.t(260ms); easing: Theme.curve; }
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
             VerticalLayout {
                 padding: Theme.s3; padding-top: Theme.s4; spacing: Theme.s5;
@@ -96,6 +96,10 @@ export component MainWindow inherits Window {
                     spacing: Theme.s3; padding-left: Theme.s2; height: 28px;
                     Rectangle {
                         width: 28px; height: 28px; border-radius: 6.5px; background: Theme.acc;
+                        transform-rotation: lt.has-hover && Theme.spring ? -12deg : 0deg;
+                        transform-scale: lt.has-hover && Theme.spring ? 1.1 : 1.0;
+                        animate transform-rotation, transform-scale { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
+                        lt := TouchArea { }
                         Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; }
                     }
                     Text { text: "MediaGrab"; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
@@ -106,7 +110,7 @@ export component MainWindow inherits Window {
                         // Motion 3: marker slides to the new item.
                         y: AppState.page * 38px; height: 36px; border-radius: Theme.r2;
                         background: Theme.bg; border-width: 1px; border-color: Theme.line;
-                        animate y { duration: Theme.d(320ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+                        animate y { duration: Theme.dur-soft; easing: Theme.spring-soft; }
                     }
                     for l[n] in labels: NavItem {
                         y: n * 38px; icon: icons[n]; text: l; on: AppState.page == n;
@@ -123,19 +127,19 @@ export component MainWindow inherits Window {
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
-                        animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                        animate background { duration: Theme.t(140ms); easing: Theme.curve; }
                         Icon { name: "sun"; x: 8px; y: 8px; opacity: Theme.is-light ? 0 : 1;
                             rot: Theme.is-light && !Theme.reduce ? -60deg : 0deg;
                             sc: Theme.is-light && !Theme.reduce ? 0.6 : 1.0;
-                            animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                            animate rot { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                            animate sc { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); } }
+                            animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
+                            animate rot { duration: Theme.d(320ms); easing: Theme.curve; }
+                            animate sc { duration: Theme.d(320ms); easing: Theme.curve; } }
                         Icon { name: "moon"; x: 8px; y: 8px; opacity: Theme.is-light ? 1 : 0;
                             rot: Theme.is-light || Theme.reduce ? 0deg : 60deg;
                             sc: Theme.is-light || Theme.reduce ? 1.0 : 0.6;
-                            animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                            animate rot { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                            animate sc { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); } }
+                            animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
+                            animate rot { duration: Theme.d(320ms); easing: Theme.curve; }
+                            animate sc { duration: Theme.d(320ms); easing: Theme.curve; } }
                         Rectangle {
                             visible: tb.has-hover; y: -26px; height: 22px; x: parent.width - self.width; width: tt.preferred-width + 2 * Theme.s2;
                             border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
@@ -173,7 +177,7 @@ export component MainWindow inherits Window {
                 x: 0; y: parent.height - 3px; height: 3px;
                 width: parent.width * Math.max(0, AppState.upd-progress);
                 background: AppState.upd-stage == "error" ? Theme.red-f : Theme.acc;
-                animate width { duration: Theme.d(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate width { duration: Theme.d(180ms); easing: Theme.curve; }
             }
             if AppState.upd-progress >= 0: Rectangle {
                 width: 18px; height: 18px; border-radius: 4.5px;
@@ -182,7 +186,7 @@ export component MainWindow inherits Window {
                 y: Math.min(parent.height - self.height, parent.height - 1.5px - self.height / 2);
                 background: AppState.upd-stage == "error" ? Theme.red-f : Theme.acc;
                 transform-scale: AppState.upd-stage == "done" && !Theme.reduce ? 1.15 : 1.0;
-                animate transform-scale { duration: Theme.d(220ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+                animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; }
                 if AppState.upd-stage != "done": Image { source: @image-url("../../../assets/logo/glyph.png"); width: 14px; height: 14px; }
                 if AppState.upd-stage == "done": Icon { name: "check"; tint: Theme.on-acc; size: 12px; }
             }
@@ -206,9 +210,9 @@ export component MainWindow inherits Window {
                 opacity: phase == 0 ? 1 : 0;
                 x: phase == 1 && !Theme.reduce ? -6px : 0px;
                 y: phase == 2 ? Theme.shift : 0px;
-                animate opacity { duration: phase == 1 ? Theme.d(140ms) : phase == 0 ? Theme.d(320ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                animate x { duration: phase == 1 ? Theme.d(140ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-                animate y { duration: phase == 0 ? Theme.d(320ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate opacity { duration: phase == 1 ? Theme.d(140ms) : phase == 0 ? Theme.d(320ms) : 0ms; easing: Theme.curve; }
+                animate x { duration: phase == 1 ? Theme.d(140ms) : 0ms; easing: Theme.curve; }
+                animate y { duration: phase == 0 ? Theme.d(320ms) : 0ms; easing: Theme.curve; }
                 if shown == 0: HomeScreen { on: phase != 2; }
                 if shown == 1: OptionsScreen { on: phase != 2; pick-dest => { root.pick-dest(); } }
                 if shown == 2: ProgressScreen { on: phase != 2; }
@@ -230,13 +234,16 @@ export component MainWindow inherits Window {
         text: AppState.toast; on: AppState.toast-on; max-w: parent.width - 2 * Theme.s5;
         x: parent.width - self.width - Theme.s5;
         y: parent.height - self.height - Theme.s5 + (AppState.toast-on ? 0px : (Theme.reduce ? 0px : 16px));
-        animate y { duration: Theme.d(320ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+        animate y { duration: Theme.dur-soft; easing: Theme.spring-soft; }
     }
 
-    if AppState.share-open: Rectangle {
+    Rectangle {
         background: #00000080;
+        visible: AppState.share-open || self.opacity > 0.01;
+        opacity: AppState.share-open ? 1 : 0;
+        animate opacity { duration: Theme.d(180ms); easing: Theme.curve; }
         TouchArea { clicked => { root.close-share(); } }
-        sfs := FocusScope {
+        if AppState.share-open: sfs := FocusScope {
             init => { self.focus(); }
             key-pressed(e) => {
                 if e.text == Key.Escape { root.close-share(); return accept; }
@@ -244,7 +251,9 @@ export component MainWindow inherits Window {
             }
         }
         Rectangle {
-            width: 340px; height: 440px; background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+            width: 340px; height: 440px;
+            transform-scale: AppState.share-open || !Theme.spring ? 1.0 : 0.88;
+            animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; } background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
             // Swallow clicks so only the backdrop closes the dialog.
             TouchArea { }
             VerticalLayout {
