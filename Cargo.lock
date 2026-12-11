@@ -2502,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "mediagrab"
-version = "0.2.4"
+version = "0.8.0"
 dependencies = [
  "arboard",
  "image",
@@ -2516,7 +2516,7 @@ dependencies = [
 
 [[package]]
 name = "mediagrab-core"
-version = "0.2.4"
+version = "0.8.0"
 dependencies = [
  "getrandom 0.3.4",
  "qrcode",
@@ -2528,7 +2528,7 @@ dependencies = [
 
 [[package]]
 name = "mediagrab-setup"
-version = "0.2.4"
+version = "0.8.0"
 dependencies = [
  "mediagrab-core",
  "slint",

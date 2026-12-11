@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.0 - 2026-12-11
+### New
+- Drop links or files anywhere on the window. Press Ctrl+K for a command palette.
+- Job details with move up and move down, undo for removed items, and skeleton rows while loading.
+- Pick an accent color and a text size. The window remembers its size and place.
+- Tray icon and a mini player. A "Close to tray" option keeps downloads running.
+- History filters by format and date, a prompt before you download a file twice, and a tag and cover editor for audio.
+- File name patterns, and a month sort for the save folder.
+- Subtitles, audio language, a schedule, a playlist picker, resume after a restart, and channel presets.
+- Badges with icons and colors, sound packs, a confetti burst and a sidebar mascot.
+- Wrapped: a year summary card you can save as an image. Surprise me picks a random link. A race view for the queue.
+- Snow and Sakura themes, and a daily tip.
+- Springy animations. Turn them off with "Fun animations" in Options.
+### Fixed
+- The Fixed chip in the release notes is teal and has icons.
+- Downloads use more parallel fragments for single jobs. The app is about 44 percent smaller.
+
 ## 0.2.4 - 2026-12-11
 ### Fixed
 - Uninstall removes everything MediaGrab added: its folder, update downloads and temp files. Your settings and history go too, unless you uncheck the box.
