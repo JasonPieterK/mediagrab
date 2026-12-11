@@ -4,6 +4,7 @@ import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus } from "c
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { SkeletonRows, EmptyState } from "overlays.slint";
 
 export component HomeScreen inherits Screen {
     private property <[string]> mp3-q: ["Best", "192k", "128k"];
@@ -94,6 +95,10 @@ export component HomeScreen inherits Screen {
                 }
             }
         }
+    }
+    if AppState.search-busy && AppState.results.length == 0: SkeletonRows { }
+    if !AppState.search-busy && AppState.results.length == 0 && AppState.status == "No results.": Card {
+        EmptyState { icon: "magnifying-glass"; text: "Nothing found for that search."; action: "Try another name"; clicked => { AppState.status = ""; AppState.link-text = ""; AppState.paste-tick += 1; } }
     }
     if AppState.results.length > 0: Card {
         VerticalLayout {

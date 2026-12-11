@@ -22,9 +22,13 @@ export global Theme {
     out property <length> r1: 4px;
     out property <length> r2: 6px;
     out property <length> r3: 10px;
-    out property <length> fs: 14px;
-    out property <length> fs-small: 12px;
-    out property <length> fs-h1: 28px;
+    // Look settings from Options: accent swatch (0 = theme default) and text scale 0.9 to 1.25.
+    in-out property <int> accent-idx: 0;
+    in-out property <float> scale: 1.0;
+    out property <[color]> swatches: [#e5484d, #f76b15, #ca8a04, #30a46c, #12a594, #3e63dd, #8e4ec6, #d6409f];
+    out property <length> fs: 14px * scale;
+    out property <length> fs-small: 12px * scale;
+    out property <length> fs-h1: 28px * scale;
     out property <string> font: "Segoe UI";
     out property <length> shift: reduce ? 0px : 10px;
     out property <float> press: reduce ? 1.0 : 0.97;
@@ -35,13 +39,14 @@ export global Theme {
     out property <color> muted: mx(#979797, #6d6d6b, #9d9187, #7c91a9, #889480);
     out property <color> line: mx(#373737, #e9e9e7, #3e3731, #203248, #2e382b);
     out property <color> hover: mx(#2f2f2f, #f1f1ef, #302a26, #18283c, #232a21);
-    out property <color> acc: mx(#2383e2, #2383e2, #d9730d, #079de3, #73a15c);
+    out property <color> acc-def: mx(#2383e2, #2383e2, #d9730d, #079de3, #73a15c);
+    out property <color> acc: accent-idx > 0 && accent-idx <= 8 ? swatches[accent-idx - 1] : acc-def;
     // Text on an accent fill: white fails 4.5:1 on every accent, so use near-black.
     out property <color> on-acc: #111111;
     // Toggle off track, 3:1 against bg. Link text, 4.5:1 against bg.
     out property <color> off: mx(#676767, #949189, #74675c, #436896, #5b6f55);
     out property <color> link: mx(#5ba3f5, #1b76d0, #ffa344, #7dd3fc, #a8c98f);
-    out property <color> acc-t: mx(#5ba3f5, #2383e2, #ffa344, #7dd3fc, #a8c98f);
+    out property <color> acc-t: accent-idx > 0 && accent-idx <= 8 ? swatches[accent-idx - 1] : mx(#5ba3f5, #2383e2, #ffa344, #7dd3fc, #a8c98f);
     out property <color> blue-b: mx(#1c3250, #d3e5ef, #422c18, #0e3450, #24321f);
     out property <color> blue-f: mx(#5ba3f5, #183347, #ffa344, #7dd3fc, #a8c98f);
     out property <color> green-b: mx(#1b3a2c, #dbeddb, #263822, #0e3c38, #1f3a26);

@@ -48,6 +48,18 @@ pub struct FileRec {
     pub title: String,
 }
 
+/// Window size, position and last page. `set` is false until the first save.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Win {
+    pub set: bool,
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    pub page: i32,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Data {
@@ -63,6 +75,11 @@ pub struct Data {
     pub seen_version: String,
     /// User turned off the release notes dialog.
     pub whats_new_off: bool,
+    /// Accent swatch, 0 = theme default.
+    pub accent: u32,
+    /// Text size in percent, 0 = 100.
+    pub text_pct: u32,
+    pub win: Win,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -81,6 +98,9 @@ impl Default for Data {
             stats: Stats::default(),
             seen_version: String::new(),
             whats_new_off: false,
+            accent: 0,
+            text_pct: 0,
+            win: Win::default(),
             extra: Map::new(),
         }
     }

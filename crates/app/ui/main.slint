@@ -8,7 +8,9 @@ import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
 import { HistoryScreen } from "history.slint";
 import { WhatsNew } from "whats-new.slint";
-export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem }
+import { Shell, PalItem } from "shell.slint";
+import { Palette, UndoToast, DropOverlay } from "overlays.slint";
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -61,6 +63,8 @@ export component MainWindow inherits Window {
     }
     // Give focus back to the content so keys like Ctrl+V work again.
     function close-share() { AppState.close-share(); ks.focus(); }
+    private property <int> goto-req: Shell.goto-req;
+    changed goto-req => { if goto-req >= 0 { root.go(goto-req); Shell.goto-req = -1; } }
     leave := Timer { interval: Theme.d(140ms) + 10ms; running: false; triggered => { shown = AppState.page; phase = 2; self.running = false; enter.running = true; } }
     enter := Timer { interval: 30ms; running: false; triggered => { phase = 0; self.running = false; } }
 
@@ -69,6 +73,9 @@ export component MainWindow inherits Window {
         triggered => { Theme.blend = Theme.reduce ? 1 : Math.min(1, Theme.blend + 16 / 320); }
     }
 
+    drop := DropArea {
+      can-drop(e) => { DragAction.copy }
+      dropped(e) => { AppState.drop-files(e.data); DragAction.copy }
     HorizontalLayout {
         Rectangle {
             width: 216px; background: Theme.hover;
@@ -176,6 +183,7 @@ export component MainWindow inherits Window {
               // A click on empty space leaves no focus; take it so Ctrl+V still works.
               TouchArea { clicked => { ks.focus(); } }
               key-pressed(e) => {
+                  if e.modifiers.control && (e.text == "k" || e.text == "K") { Shell.pal-open = true; return accept; }
                   if e.modifiers.control && (e.text == "v" || e.text == "V") {
                       root.go(0); AppState.paste(); AppState.paste-tick += 1; return accept;
                   }
@@ -198,7 +206,14 @@ export component MainWindow inherits Window {
           }
         }
     }
+    }
 
+    DropOverlay { on: drop.has-drag; }
+    UndoToast {
+        text: Shell.undo-text; on: Shell.undo-on; undo => { Shell.undo(); }
+        x: parent.width - self.width - Theme.s5;
+        y: parent.height - self.height - Theme.s5 - 56px;
+    }
     Toast {
         text: AppState.toast; on: AppState.toast-on; max-w: parent.width - 2 * Theme.s5;
         x: parent.width - self.width - Theme.s5;
@@ -233,5 +248,6 @@ export component MainWindow inherits Window {
         }
     }
 
+    if Shell.pal-open: Palette { }
     WhatsNew { closed => { ks.focus(); } }
 }
