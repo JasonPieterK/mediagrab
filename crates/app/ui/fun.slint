@@ -1,4 +1,5 @@
 // Fun bits: confetti burst, sidebar mascot, badge strip.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { AppState } from "state.slint";
 import { Card, Icon } from "components.slint";
@@ -74,8 +75,9 @@ export component BadgeStrip inherits Card {
     }
     for b[i] in AppState.badges: Rectangle {
         x: Theme.s4 + mod(i, 4) * cw; y: Theme.s4 + floor(i / 4) * 44px;
-        width: cw - Theme.s2; height: 40px; border-radius: Theme.r2;
-        background: tile(b.id); opacity: b.got ? 1 : 0.5;
+        width: cw - Theme.s2; height: 40px;
+        Squircle { radius: Theme.r2; background: tile(b.id); }
+        opacity: b.got ? 1 : 0.5;
         HorizontalLayout { padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2;
             VerticalLayout { alignment: center; Icon { name: glyph(b.id); tint: tone(b.id); size: 18px; } }
             VerticalLayout { alignment: center;

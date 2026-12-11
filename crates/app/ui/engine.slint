@@ -1,4 +1,5 @@
 // Download engine screens: subtitles and audio language, schedule, playlist picker, resume bar, channel presets.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Chip, Card, Field, OptRow, SwitchRow } from "components.slint";
 import { H2 } from "screen.slint";
@@ -99,7 +100,7 @@ export component PlaylistPicker inherits Rectangle {
     TouchArea { }
     Rectangle {
         width: 520px; height: min(parent.height - 2 * Theme.s5, 520px);
-        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
         accessible-role: groupbox;
         accessible-label: "Choose playlist items";
         VerticalLayout {

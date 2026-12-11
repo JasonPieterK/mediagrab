@@ -2,6 +2,7 @@
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
 import { AppState } from "state.slint";
+import { Squircle } from "squircle.slint";
 
 export component Icon inherits Rectangle {
     in property <string> name;
@@ -42,8 +43,8 @@ export component Focus inherits FocusScope {
         if e.text == Key.Return || e.text == " " { root.act(); return accept; }
         reject
     }
-    Rectangle {
-        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: root.radius + 3px;
+    Squircle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; radius: root.radius + 3px;
         border-width: 2px; border-color: Theme.acc; visible: root.has-focus;
     }
 }
@@ -62,14 +63,16 @@ export component Button inherits Rectangle {
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
     height: large ? 38px : 32px;
-    border-radius: Theme.r2;
-    border-width: ghost ? 0px : 1px;
-    border-color: primary ? Theme.acc : Theme.line;
-    background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : transparent);
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.t(140ms); easing: Theme.curve; }
     animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
-    animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
+    Squircle {
+        radius: Theme.r2;
+        border-width: ghost ? 0px : 1px;
+        border-color: primary ? Theme.acc : Theme.line;
+        background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : transparent);
+        animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+        animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
+    }
     HorizontalLayout {
         padding-left: large ? Theme.s4 : Theme.s3; padding-right: large ? Theme.s4 : Theme.s3; spacing: Theme.s2; alignment: center;
         if root.icon != "": VerticalLayout {
@@ -87,7 +90,7 @@ export component Button inherits Rectangle {
         }
     }
     public function grab() { kf.focus(); }
-    kf := Focus { radius: root.border-radius; act => { root.clicked(); if root.primary { AppState.click-sound(); } } }
+    kf := Focus { radius: Theme.r2; act => { root.clicked(); if root.primary { AppState.click-sound(); } } }
     ta := TouchArea { clicked => { root.clicked(); if root.primary { AppState.click-sound(); } } }
 }
 
@@ -105,11 +108,13 @@ export component IconButton inherits Rectangle {
     accessible-role: button;
     accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
-    width: 28px; height: 28px; border-radius: Theme.r2;
-    background: ta.has-hover ? Theme.hover : transparent;
+    width: 28px; height: 28px;
     opacity: (lit || ta.has-hover) ? 1 : 0.55;
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+    Squircle {
+        radius: Theme.r2; background: ta.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+    }
     animate opacity { duration: Theme.d(140ms); easing: Theme.curve; }
     animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
     Icon {
@@ -123,11 +128,11 @@ export component IconButton inherits Rectangle {
         visible: ta.has-hover && root.tip != "";
         x: root.tip-left ? -self.width - Theme.s1 : root.tip-start ? 0 : (root.width - self.width) / 2;
         y: root.tip-left ? (root.height - self.height) / 2 : -26px; height: 22px; width: lbl.preferred-width + 2 * Theme.s2;
-        border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
+        Squircle { radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
         lbl := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: root.tip; color: Theme.text; font-size: Theme.fs-small; }
     }
     public function grab() { kf.focus(); }
-    kf := Focus { radius: root.border-radius; act => { root.clicked(); } }
+    kf := Focus { radius: Theme.r2; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -142,16 +147,18 @@ export component Chip inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: root.selected;
     accessible-action-default => { root.clicked(); }
-    height: 32px; border-radius: 16px;
-    border-width: 1px;
-    border-color: selected ? transparent : Theme.line;
-    background: (!selected && ta.has-hover) ? Theme.hover : transparent;
+    height: 32px;
     transform-scale: ta.pressed ? Theme.pop : 1.0;
-    animate background { duration: Theme.t(160ms); easing: Theme.curve; }
-    animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
     animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
-    Rectangle {
-        x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: 16px;
+    Squircle {
+        radius: 16px; border-width: 1px;
+        border-color: selected ? transparent : Theme.line;
+        background: (!selected && ta.has-hover) ? Theme.hover : transparent;
+        animate background { duration: Theme.t(160ms); easing: Theme.curve; }
+        animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
+    }
+    Squircle {
+        x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; radius: 16px;
         background: Theme.blue-b;
         opacity: selected ? 1 : 0;
         transform-scale: selected || Theme.reduce ? 1.0 : 0.7;
@@ -216,9 +223,9 @@ export component Segmented inherits Rectangle {
     callback selected(int);
     function pick(i: int) { if !root.controlled { root.current = i; } root.selected(i); }
     width: items.length * seg-w + 4px; height: 32px;
-    background: Theme.hover; border-radius: Theme.r2;
-    Rectangle {
-        y: 2px; height: parent.height - 4px; width: seg-w; border-radius: 5px;
+    Squircle { radius: Theme.r2; background: Theme.hover; }
+    Squircle {
+        y: 2px; height: parent.height - 4px; width: seg-w; radius: 5px;
         background: Theme.bg; border-width: 1px; border-color: Theme.line;
         x: 2px + current * seg-w;
         animate x { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
@@ -242,9 +249,11 @@ export component Segmented inherits Rectangle {
 
 export component Card inherits Rectangle {
     in property <color> fill: transparent;
-    border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
-    animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
-    animate background { duration: Theme.t(260ms); easing: Theme.curve; }
+    Squircle {
+        border-width: 1px; border-color: Theme.line; radius: Theme.r3; background: fill;
+        animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
+        animate background { duration: Theme.t(260ms); easing: Theme.curve; }
+    }
     @children
 }
 
@@ -255,7 +264,7 @@ export component LiftCard inherits Rectangle {
     Rectangle {
         y: ta.has-hover ? -2px : 0px; height: parent.height;
         animate y { duration: Theme.d(220ms); easing: Theme.curve; }
-        border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
+        Squircle { border-width: 1px; border-color: Theme.line; radius: Theme.r3; background: fill; }
         @children
     }
 }
@@ -310,9 +319,12 @@ export component Field inherits Rectangle {
     in property <string> placeholder;
     in property <string> label;
     callback edited(string);
-    height: 32px; border-radius: Theme.r2; border-width: 1px;
-    border-color: inp.has-focus ? Theme.acc : Theme.line;
-    animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
+    height: 32px;
+    Squircle {
+        radius: Theme.r2; border-width: 1px;
+        border-color: inp.has-focus ? Theme.acc : Theme.line;
+        animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
+    }
     ContextMenuArea {
         width: root.width; height: root.height;
         Menu {
