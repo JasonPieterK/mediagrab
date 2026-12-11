@@ -52,11 +52,12 @@ export component HomeScreen inherits Screen {
                                     return accept;
                                 }
                                 if AppState.results.length == 0 { return reject; }
-                                if e.text == Key.Escape { AppState.results = []; AppState.sel = -1; return accept; }
+                                if e.text == Key.Escape { AppState.results = []; AppState.sel = -1; AppState.search-q = ""; AppState.search-page = 1; AppState.search-more = false; return accept; }
                                 if e.text == Key.DownArrow { AppState.sel = Math.min(AppState.sel + 1, AppState.results.length - 1); return accept; }
                                 if e.text == Key.UpArrow { AppState.sel = Math.max(AppState.sel - 1, 0); return accept; }
-                                if e.text == Key.LeftArrow { AppState.search-prev(); return accept; }
-                                if e.text == Key.RightArrow { AppState.search-next(); return accept; }
+                                // Plain Left and Right move the text cursor unless the box is empty.
+                                if (inp.text == "" || e.modifiers.alt) && e.text == Key.LeftArrow { AppState.search-prev(); return accept; }
+                                if (inp.text == "" || e.modifiers.alt) && e.text == Key.RightArrow { AppState.search-next(); return accept; }
                                 reject
                             }
                             ContextMenuArea {
@@ -124,8 +125,8 @@ export component HomeScreen inherits Screen {
                     }
                 }
             }
-            // Pager. Rows stay in place while the next page loads, so the list height does not jump.
-            HorizontalLayout {
+            // Pager, only for name searches. Rows stay in place while the next page loads, so the list height does not jump.
+            if AppState.search-q != "": HorizontalLayout {
                 padding: Theme.s3; padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
                 Button {
                     text: "Previous"; ghost: true;

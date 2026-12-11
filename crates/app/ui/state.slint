@@ -1,4 +1,7 @@
 // Shared data types and the one global the screens and Rust talk through.
+// One release notes row. `first` marks the first row of its group.
+export struct WnItem { fixed: bool, text: string, first: bool }
+
 export struct JobItem {
     title: string, sub: string, pos: string, pct: float, speed: string, eta: string,
     err: string, icon: string,
@@ -62,9 +65,15 @@ export global AppState {
     in property <string> upd-version;
     in property <string> upd-msg;
     in property <bool> upd-busy;
+    // 0..1, -1 = not downloading; stage: "" | download | verify | done | error
+    in property <float> upd-progress: -1;
+    in property <string> upd-stage;
     // "What's new" dialog after an update
     in-out property <bool> wn-open: false;
-    in property <[string]> wn-items;
+    in property <[WnItem]> wn-items;
+    in property <string> wn-version;
+    in property <string> wn-date;
+    in-out property <bool> wn-off: false;
     // toast
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
@@ -73,7 +82,7 @@ export global AppState {
     callback load-txt(); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
     callback pause-all(); callback cancel-all(); callback save-preset(); callback load-preset(int); callback delete-preset(int);
     callback export-csv(); callback share(); callback close-share(); callback update-ytdlp(); callback open-path(string);
-    callback open-dest(); callback channels(); callback opts-changed(); callback theme-changed(int); callback open-hist(); callback play-chime();
+    callback open-dest(); callback channels(); callback opts-changed(); callback theme-changed(int); callback play-chime();
     callback check-update(); callback install-update(); callback open-file(string); callback reveal(string);
-    callback wn-releases();
+    callback wn-issues(); callback wn-close();
 }

@@ -38,7 +38,7 @@ The installer includes **yt-dlp** and **ffmpeg**. The installer is not code sign
 | | |
 |---|---|
 | 🎵 **Formats** | MP3, MP4, FLAC, M4A, WAV, OPUS, GIF clip |
-| 🔗 **Many ways to add** | Paste links, drop a `.txt` list, or type a song name to search |
+| 🔗 **Many ways to add** | Paste links, drop a `.txt` list, or search by name. Results show as cards with thumbnail, uploader and views, in pages (Previous / Next or arrow keys) |
 | 📋 **Clipboard watch** | Copied links join the queue by themselves |
 | 📑 **Playlists** | Pick items before the download starts |
 | ✂️ **Power tools** | Trim, parallel downloads, speed limit, SponsorBlock, chapter split, audio normalize |
@@ -47,9 +47,10 @@ The installer includes **yt-dlp** and **ffmpeg**. The installer is not code sign
 | 🎤 **Lyrics** | Synced `.lrc` files from lrclib.net |
 | 📱 **Phone share** | Send a file to your phone with a QR code |
 | 🔔 **When done** | Toast, chime, or shutdown at the end of the queue |
-| 🌗 **Themes** | Dark and light |
-| ⏯️ **Control** | Pause, resume and cancel. Update yt-dlp from inside the app |
-| 📊 **History** | Every file you downloaded, stats, and CSV export |
+| 🌗 **Themes** | Dark, Light, Mocha, Ocean and Matcha. The window icon follows the theme |
+| ⏯️ **Control** | Pause, resume and cancel. Update yt-dlp from inside the app. Right-click menu on text inputs. Browse button for the output folder |
+| 🔄 **Updates** | Auto-update with checksum check. Release notes show once after an update |
+| 📊 **History** | Every download stays in history (no limit), stats, and CSV export |
 
 ## 🖼️ Screenshots
 

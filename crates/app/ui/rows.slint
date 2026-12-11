@@ -81,12 +81,12 @@ export component JobRow inherits Rectangle {
                     kind: job.state == "running" ? "blue" : job.state == "done" ? "green" : job.state == "error" ? "red" : "gray";
                     text: job.state == "running" ? "Downloading" : job.state == "paused" ? "Paused" : job.state == "done" ? "Done" : job.state == "error" ? "Failed" : "Queued";
                 } }
-                if !compact && live: IconButton { icon: job.state == "paused" ? "play" : "pause"; lit: hov.has-hover; clicked => { root.pause(); } }
-                if !compact && job.state == "error": IconButton { icon: "arrow-clockwise"; lit: hov.has-hover; clicked => { root.retry(); } }
-                if !compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
-                if compact && job.state != "done": IconButton { icon: "x"; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
-                if job.state == "done" && job.path != "": IconButton { icon: "play"; tip: "Open file"; lit: hov.has-hover; clicked => { AppState.open-file(job.path); } }
-                if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
+                if !compact && live: IconButton { icon: job.state == "paused" ? "play" : "pause"; tip: job.state == "paused" ? "Resume" : "Pause"; tip-left: true; lit: hov.has-hover; clicked => { root.pause(); } }
+                if !compact && job.state == "error": IconButton { icon: "arrow-clockwise"; tip: "Retry"; tip-left: true; lit: hov.has-hover; clicked => { root.retry(); } }
+                if !compact && job.state != "done": IconButton { icon: "x"; tip: "Cancel"; tip-left: true; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
+                if compact && job.state != "done": IconButton { icon: "x"; tip: "Cancel"; tip-left: true; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
+                if job.state == "done" && job.path != "": IconButton { icon: "play"; tip: "Open file"; tip-left: true; lit: hov.has-hover; clicked => { AppState.open-file(job.path); } }
+                if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; tip-left: true; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
             }
             if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
             if !compact: HorizontalLayout {
@@ -105,13 +105,16 @@ export component JobRow inherits Rectangle {
 export component Toast inherits Rectangle {
     in property <string> text;
     in property <bool> on: false;
-    width: row.preferred-width + 2 * Theme.s4; height: 44px;
+    // Widest allowed; the window passes its width minus margins so long text elides.
+    in property <length> max-w: 100000px;
+    width: min(row.preferred-width + 2 * Theme.s4, max(0px, root.max-w));
+    height: 44px;
     background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
     opacity: on ? 1 : 0;
     animate opacity { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     row := HorizontalLayout {
         padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3; alignment: center;
         VerticalLayout { alignment: center; Icon { name: "check-circle"; tint: Theme.green-f; } }
-        Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; }
+        Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; }
     }
 }

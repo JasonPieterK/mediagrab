@@ -38,9 +38,17 @@ pub fn play_chime(name: &str, ok: bool) {
     let _ = notes;
 }
 
-/// PowerShell single quote escape.
+/// PowerShell single quote escape. PowerShell reads the curly quotes as quotes too, so double those.
 pub fn ps_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+    let mut o = String::from("'");
+    for c in s.chars() {
+        o.push(c);
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+            o.push(c);
+        }
+    }
+    o.push('\'');
+    o
 }
 
 /// Show a balloon notification. Does nothing outside Windows.
@@ -118,6 +126,12 @@ pub fn cancel_shutdown() {
 }
 
 fn field(s: &str) -> String {
+    // A leading = + - @ makes a spreadsheet run the cell as a formula.
+    let s = &if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    };
     if s.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
@@ -163,5 +177,13 @@ mod tests {
     #[test]
     fn quote() {
         assert_eq!(ps_quote("it's"), "'it''s'");
+        assert_eq!(ps_quote("x\u{2019};a"), "'x\u{2019}\u{2019};a'");
+    }
+
+    #[test]
+    fn csv_formula_cells() {
+        assert_eq!(field("=1+1"), "'=1+1");
+        assert_eq!(field("-5,x"), "\"'-5,x\"");
+        assert_eq!(field("plain"), "plain");
     }
 }

@@ -5,22 +5,42 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Checks run first so a bad tag or a missing CHANGELOG section fails before the build.
       - name: Check tag matches Cargo.toml version
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}".TrimStart('v')
           $ver = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           if ($tag -ne $ver) { Write-Error "Tag v$tag does not match Cargo.toml version $ver"; exit 1 }
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        # Accepts "## X.Y.Z", "## X.Y.Z - date" and "## [X.Y.Z] - date". See docs/release/README.md.
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          $v = [regex]::Escape($ver)
+          $out = @(); $in = $false
+          foreach ($l in Get-Content CHANGELOG.md) {
+            if ($l.Trim() -match "^## ($v|\[$v\])( - .+)?$") { $in = $true; continue }
+            if ($in -and $l.StartsWith('## ')) { break }
+            if ($in) { $out += $l }
+          }
+          if (-not ($out -match '^\s*- ')) { Write-Error "CHANGELOG.md has no '## $ver' section with bullets. Write it, then tag again."; exit 1 }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          ($out -join "`n").Trim() | Set-Content -Encoding utf8 dist/release-notes.md
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - name: Install NSIS
-        run: choco install nsis -y --no-progress
+        run: choco install nsis --version 3.13.0 -y --no-progress
       - name: Build installer
         shell: pwsh
         # Signing runs only when the MEDIAGRAB_SIGN_THUMBPRINT secret is set and the cert is on the runner.
@@ -32,19 +52,27 @@ jobs:
       - name: Write checksum
         shell: pwsh
         run: (Get-FileHash dist/MediaGrab-Setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii dist/MediaGrab-Setup.exe.sha256
-      - name: Extract release notes from CHANGELOG.md
-        shell: pwsh
-        run: |
-          $ver = "${{ github.ref_name }}".TrimStart('v')
-          $out = @(); $in = $false
-          foreach ($l in Get-Content CHANGELOG.md) {
-            if ($l.Trim() -eq "## $ver") { $in = $true; continue }
-            if ($in -and $l.StartsWith('## ')) { break }
-            if ($in) { $out += $l }
-          }
-          if (-not ($out -match '^\s*- ')) { Write-Error "CHANGELOG.md has no '## $ver' section with bullets. Write it, then tag again."; exit 1 }
-          ($out -join "`n").Trim() | Set-Content -Encoding utf8 dist/release-notes.md
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          if-no-files-found: error
+          path: |
+            dist/MediaGrab-Setup.exe
+            dist/MediaGrab-Setup.exe.sha256
+            dist/MediaGrab-Online-Setup.exe
+            dist/release-notes.md
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: dist
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           body_path: dist/release-notes.md
           files: |

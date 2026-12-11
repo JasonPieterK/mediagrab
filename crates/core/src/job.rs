@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const FATAL: [&str; 9] = [
     "private video",
@@ -106,6 +106,9 @@ pub struct Job {
     shared: Arc<Mutex<Snapshot>>,
     child: Option<Child>,
     readers: Vec<JoinHandle<()>>,
+    /// When set, the next attempt starts at this time. Polling never sleeps.
+    retry_at: Option<Instant>,
+    killed: bool,
 }
 
 fn lock(m: &Mutex<Snapshot>) -> std::sync::MutexGuard<'_, Snapshot> {
@@ -141,6 +144,8 @@ impl Job {
             shared: Arc::new(Mutex::new(snap)),
             child: None,
             readers: vec![],
+            retry_at: None,
+            killed: false,
         }
     }
 
@@ -182,6 +187,16 @@ impl Job {
         if lock(&self.shared).done {
             return true;
         }
+        if let Some(t) = self.retry_at {
+            if Instant::now() < t {
+                return false;
+            }
+            self.retry_at = None;
+            if self.start().is_ok() {
+                return false;
+            }
+            return self.finish(true);
+        }
         let status = match self.child.as_mut().map(|c| c.try_wait()) {
             Some(Ok(Some(st))) => st,
             Some(Ok(None)) => return false,
@@ -199,14 +214,16 @@ impl Job {
         let retry = {
             let s = lock(&self.shared);
             let low = s.err.to_lowercase();
-            failed && s.attempts < MAX_ATTEMPTS && !FATAL.iter().any(|w| low.contains(w))
+            failed && !self.killed && s.attempts < MAX_ATTEMPTS && !FATAL.iter().any(|w| low.contains(w))
         };
         if retry {
-            std::thread::sleep(Duration::from_secs(1));
-            if self.start().is_ok() {
-                return false;
-            }
+            self.retry_at = Some(Instant::now() + Duration::from_secs(1));
+            return false;
         }
+        self.finish(failed)
+    }
+
+    fn finish(&mut self, failed: bool) -> bool {
         let mut s = lock(&self.shared);
         s.ok = !failed;
         s.skipped = s.ok && s.files.is_empty();
@@ -230,6 +247,7 @@ impl Job {
     }
 
     pub fn kill(&mut self) {
+        self.killed = true;
         if !self.running() {
             return;
         }
@@ -238,14 +256,80 @@ impl Job {
             if paused {
                 set_paused(c.id(), false);
             }
-            let _ = c.kill();
+            kill_tree(c);
         }
     }
+}
+
+/// yt-dlp starts ffmpeg and other children; kill them all.
+#[cfg(windows)]
+fn kill_tree(c: &mut Child) {
+    let mut t = Command::new("taskkill");
+    t.args(["/T", "/F", "/PID", &c.id().to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    std::os::windows::process::CommandExt::creation_flags(&mut t, NO_WINDOW);
+    let _ = t.status();
+    let _ = c.kill();
+}
+
+#[cfg(not(windows))]
+fn kill_tree(c: &mut Child) {
+    let _ = c.kill();
+}
+
+/// `pid` and all its descendants.
+#[cfg(windows)]
+fn tree(pid: u32) -> Vec<u32> {
+    #[repr(C)]
+    struct Entry {
+        size: u32,
+        usage: u32,
+        pid: u32,
+        heap: usize,
+        module: u32,
+        threads: u32,
+        parent: u32,
+        pri: i32,
+        flags: u32,
+        exe: [u16; 260],
+    }
+    let mut all = Vec::new();
+    // SAFETY: Entry matches PROCESSENTRY32W and size is set. The snapshot handle is closed once.
+    unsafe {
+        let h = CreateToolhelp32Snapshot(2, 0);
+        if h as isize != -1 {
+            let mut e: Entry = std::mem::zeroed();
+            e.size = std::mem::size_of::<Entry>() as u32;
+            let mut ok = Process32FirstW(h, &mut e as *mut _ as *mut _) != 0;
+            while ok {
+                all.push((e.pid, e.parent));
+                ok = Process32NextW(h, &mut e as *mut _ as *mut _) != 0;
+            }
+            CloseHandle(h);
+        }
+    }
+    let mut out = vec![pid];
+    let mut i = 0;
+    while i < out.len() {
+        let p = out[i];
+        let kids: Vec<u32> = all
+            .iter()
+            .filter(|(c, par)| *par == p && !out.contains(c))
+            .map(|x| x.0)
+            .collect();
+        out.extend(kids);
+        i += 1;
+    }
+    out
 }
 
 #[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> *mut core::ffi::c_void;
+    fn Process32FirstW(h: *mut core::ffi::c_void, e: *mut core::ffi::c_void) -> i32;
+    fn Process32NextW(h: *mut core::ffi::c_void, e: *mut core::ffi::c_void) -> i32;
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut core::ffi::c_void;
     fn CloseHandle(h: *mut core::ffi::c_void) -> i32;
 }
@@ -258,16 +342,18 @@ extern "system" {
 
 #[cfg(windows)]
 fn set_paused(pid: u32, paused: bool) {
-    // SAFETY: handle is checked for null and closed once.
-    unsafe {
-        let h = OpenProcess(0x1F0FFF, 0, pid);
-        if !h.is_null() {
-            if paused {
-                NtSuspendProcess(h);
-            } else {
-                NtResumeProcess(h);
+    for pid in tree(pid) {
+        // SAFETY: handle is checked for null and closed once.
+        unsafe {
+            let h = OpenProcess(0x1F0FFF, 0, pid);
+            if !h.is_null() {
+                if paused {
+                    NtSuspendProcess(h);
+                } else {
+                    NtResumeProcess(h);
+                }
+                CloseHandle(h);
             }
-            CloseHandle(h);
         }
     }
 }

@@ -41,6 +41,8 @@ pub struct App {
     pub entries: Vec<Entry>,
     pub model: Rc<VecModel<JobItem>>,
     pub running: bool,
+    /// A job ended as Done since the queue last went idle. Gates the shutdown.
+    pub done_ok: bool,
     pub results: Vec<String>,
     pub last_clip: String,
     pub share: Option<mediagrab_core::share::ShareServer>,
@@ -188,7 +190,7 @@ impl App {
                 .any(|e| matches!(e.st, St::Queued | St::Running))
             {
                 self.running = false;
-                if self.data.opts.shutdown && !self.entries.is_empty() {
+                if self.data.opts.shutdown && std::mem::take(&mut self.done_ok) {
                     system::schedule_shutdown(60);
                     crate::toast(
                         self,
@@ -206,9 +208,11 @@ impl App {
             e.snap = lock(s).clone();
         }
         e.st = if e.snap.ok { St::Done } else { St::Error };
+        self.done_ok |= e.st == St::Done;
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
-        if ok && !snap.skipped {
+        // A playlist with one private video fails, but its other files are saved.
+        if !snap.files.is_empty() {
             store::record(
                 &self.dir,
                 &mut self.data,
@@ -311,8 +315,9 @@ impl App {
             return;
         };
         if e.st == St::Running {
-            if let Some(j) = &e.job {
-                lock(j).kill();
+            if let Some(j) = e.job.clone() {
+                // Off the UI thread: the poll thread may hold the lock while pipes drain.
+                std::thread::spawn(move || lock(&j).kill());
             }
             Self::spawn_poll(e);
         }
@@ -322,6 +327,11 @@ impl App {
 
     pub fn cancel(&mut self, i: usize) {
         self.remove(i);
+        // Cancelling the last job ends the run without a shutdown.
+        if !self.entries.iter().any(|e| matches!(e.st, St::Queued | St::Running)) {
+            self.running = false;
+            self.done_ok = false;
+        }
     }
     pub fn cancel_all(&mut self) {
         for i in 0..self.entries.len() {
@@ -330,6 +340,7 @@ impl App {
             }
         }
         self.running = false;
+        self.done_ok = false;
     }
     pub fn pause(&mut self, i: usize) {
         if let Some(j) = self.entries.get(i).and_then(|e| e.job.as_ref()) {
@@ -377,6 +388,10 @@ fn set_upd(f: impl FnOnce(&AppState) + Send + 'static) {
 
 /// Check GitHub off the UI thread. `quiet` hides "up to date" and errors (startup check).
 pub fn check_app_update(quiet: bool) {
+    if fake_update().is_some() {
+        set_upd(|st| st.set_upd_version("9.9.9".into()));
+        return;
+    }
     std::thread::spawn(move || {
         let r = mediagrab_core::update::check(env!("CARGO_PKG_VERSION"));
         let _ = slint::invoke_from_event_loop(move || {
@@ -403,17 +418,76 @@ pub fn check_app_update(quiet: bool) {
 }
 
 /// Download, verify SHA256, then run the installer silently and quit.
+/// Demo hook: MEDIAGRAB_FAKE_UPDATE=1 (success) or =error. Never downloads or installs.
+/// Works only with MEDIAGRAB_DEV=1, so a stray variable cannot fake an update for a user.
+fn fake_update() -> Option<String> {
+    crate::dev_env("MEDIAGRAB_FAKE_UPDATE")
+}
+
+/// Set when the banner asked to stop running downloads; the next click confirms.
+static CONFIRMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn upd_stage(stage: &'static str, p: f32) {
+    set_upd(move |st| {
+        st.set_upd_stage(stage.into());
+        st.set_upd_progress(p);
+    });
+}
+
 pub fn install_app_update() {
+    if let Some(mode) = fake_update() {
+        set_upd(|st| {
+            st.set_upd_busy(true);
+            st.set_upd_msg("".into());
+        });
+        std::thread::spawn(move || {
+            let ms = std::time::Duration::from_millis;
+            for i in 0..=40 {
+                let p = i as f32 / 40.0;
+                if mode == "error" && p >= 0.6 {
+                    upd_stage("error", p);
+                    return set_upd(|st| {
+                        st.set_upd_busy(false);
+                        st.set_upd_msg("Fake failure at 60%.".into());
+                    });
+                }
+                upd_stage("download", p);
+                std::thread::sleep(ms(100));
+            }
+            upd_stage("verify", 1.0);
+            std::thread::sleep(ms(1000));
+            upd_stage("done", 1.0);
+        });
+        return;
+    }
+    if RELEASE.lock().unwrap().is_none() {
+        return;
+    }
+    let busy = crate::with(|a| a.entries.iter().any(|e| e.st == St::Running)).unwrap_or(false);
+    if busy && !CONFIRMED.swap(true, SeqCst) {
+        return set_upd(|st| {
+            st.set_upd_stage("confirm".into());
+            st.set_upd_msg("Downloads are running. Stop them and install?".into());
+        });
+    }
+    CONFIRMED.store(false, SeqCst);
+    crate::with(|a| {
+        a.cancel_all();
+        let _ = store::save(&a.dir, &a.data);
+    });
     let Some(rel) = RELEASE.lock().unwrap().take() else {
         return;
     };
     set_upd(|st| {
         st.set_upd_busy(true);
-        st.set_upd_msg("Downloading...".into());
+        st.set_upd_msg("".into());
+        st.set_upd_stage("download".into());
+        st.set_upd_progress(0.0);
     });
     std::thread::spawn(move || {
         let res = mediagrab_core::update::download(&rel, |p| {
-            set_upd(move |st| st.set_upd_msg(format!("Downloading {p}%").into()))
+            // 100% means bytes are in; the SHA256 check runs next.
+            upd_stage(if p >= 100 { "verify" } else { "download" }, p as f32 / 100.0)
         });
         match res.and_then(|p| {
             std::process::Command::new(p)
@@ -421,10 +495,21 @@ pub fn install_app_update() {
                 .spawn()
                 .map_err(|e| e.to_string())
         }) {
-            Ok(_) => std::process::exit(0),
+            Ok(_) => {
+                upd_stage("done", 1.0);
+                // Let the banner show "Restarting..." before the installer takes over.
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                let _ = slint::invoke_from_event_loop(|| {
+                    crate::with(|a| {
+                        let _ = store::save(&a.dir, &a.data);
+                    });
+                    let _ = slint::quit_event_loop();
+                });
+            }
             Err(e) => {
                 *RELEASE.lock().unwrap() = Some(rel);
                 set_upd(move |st| {
+                    st.set_upd_stage("error".into());
                     st.set_upd_busy(false);
                     st.set_upd_msg(e.into());
                 });

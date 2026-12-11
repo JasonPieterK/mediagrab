@@ -56,7 +56,7 @@ export component Button inherits Rectangle {
     in property <bool> slide: false;
     in property <bool> spin: false;
     callback clicked();
-    private property <color> fg: primary ? #ffffff : ghost ? (ta.has-hover ? Theme.text : Theme.gray) : Theme.text;
+    private property <color> fg: primary ? Theme.on-acc : ghost ? (ta.has-hover ? Theme.text : Theme.gray) : Theme.text;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
@@ -85,7 +85,8 @@ export component Button inherits Rectangle {
             animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
-    Focus { radius: root.border-radius; act => { root.clicked(); } }
+    public function grab() { kf.focus(); }
+    kf := Focus { radius: root.border-radius; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -97,6 +98,8 @@ export component IconButton inherits Rectangle {
     in property <bool> spin: false;
     // Left-align the hover label for buttons at the window's left edge.
     in property <bool> tip-start: false;
+    // Put the label left of the button, for rows that clip their children.
+    in property <bool> tip-left: false;
     callback clicked();
     accessible-role: button;
     accessible-label: root.tip;
@@ -117,12 +120,13 @@ export component IconButton inherits Rectangle {
     // Hover label above the button. Shown only while hovered.
     Rectangle {
         visible: ta.has-hover && root.tip != "";
-        x: root.tip-start ? 0 : (root.width - self.width) / 2;
-        y: -26px; height: 22px; width: lbl.preferred-width + 2 * Theme.s2;
+        x: root.tip-left ? -self.width - Theme.s1 : root.tip-start ? 0 : (root.width - self.width) / 2;
+        y: root.tip-left ? (root.height - self.height) / 2 : -26px; height: 22px; width: lbl.preferred-width + 2 * Theme.s2;
         border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
         lbl := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: root.tip; color: Theme.text; font-size: Theme.fs-small; }
     }
-    Focus { radius: root.border-radius; act => { root.clicked(); } }
+    public function grab() { kf.focus(); }
+    kf := Focus { radius: root.border-radius; act => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -177,9 +181,18 @@ export component Chip inherits Rectangle {
 // Motions 18 to 20.
 export component Toggle inherits Rectangle {
     in-out property <bool> checked: false;
+    in property <string> label;
+    // Set when a parent row already offers focus and a label.
+    in property <bool> inert: false;
     callback toggled(bool);
+    function flip() { root.checked = !root.checked; root.toggled(root.checked); }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.flip(); }
     width: 36px; height: 20px; border-radius: 10px;
-    background: checked ? Theme.acc : Theme.gp-b;
+    background: checked ? Theme.acc : Theme.off;
     animate background { duration: Theme.t(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     Rectangle {
         y: 2px; height: 16px; border-radius: 8px; background: #ffffff;
@@ -188,7 +201,8 @@ export component Toggle inherits Rectangle {
         animate width { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         animate x { duration: Theme.d(280ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
     }
-    ta := TouchArea { clicked => { root.checked = !root.checked; root.toggled(root.checked); } }
+    Focus { enabled: !root.inert; radius: 10px; act => { root.flip(); } }
+    ta := TouchArea { clicked => { root.flip(); } }
 }
 
 // Motion 17: the thumb slides to the chosen segment.
@@ -196,7 +210,10 @@ export component Segmented inherits Rectangle {
     in property <[string]> items;
     in property <length> seg-w: 72px;
     in-out property <int> current: 0;
+    // The parent drives `current` (e.g. from Theme.idx); a click only reports.
+    in property <bool> controlled: false;
     callback selected(int);
+    function pick(i: int) { if !root.controlled { root.current = i; } root.selected(i); }
     width: items.length * seg-w + 4px; height: 32px;
     background: Theme.hover; border-radius: Theme.r2;
     Rectangle {
@@ -207,12 +224,16 @@ export component Segmented inherits Rectangle {
     }
     for t[i] in items: Rectangle {
         x: 2px + i * seg-w; width: seg-w;
+        accessible-role: button; accessible-label: t;
+        accessible-checkable: true; accessible-checked: root.current == i;
+        accessible-action-default => { root.pick(i); }
         Text {
             text: t; font-weight: 500; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center;
             color: current == i ? Theme.text : Theme.gray;
             animate color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
-        TouchArea { clicked => { root.current = i; root.selected(i); } }
+        Focus { radius: Theme.r2; act => { root.pick(i); } }
+        TouchArea { clicked => { root.pick(i); } }
     }
 }
 
@@ -276,7 +297,7 @@ export component SwitchRow inherits Rectangle {
             Text { text: title; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
             Text { text: sub; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
         }
-        VerticalLayout { alignment: center; tg := Toggle { checked <=> root.checked; toggled(v) => { root.toggled(v); } } }
+        VerticalLayout { alignment: center; tg := Toggle { inert: true; checked <=> root.checked; toggled(v) => { root.toggled(v); } } }
     }
 }
 
@@ -284,6 +305,7 @@ export component SwitchRow inherits Rectangle {
 export component Field inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
+    in property <string> label;
     callback edited(string);
     height: 32px; border-radius: Theme.r2; border-width: 1px;
     border-color: inp.has-focus ? Theme.acc : Theme.line;
@@ -300,6 +322,7 @@ export component Field inherits Rectangle {
         inp := TextInput {
             x: Theme.s3; width: parent.width - 2 * Theme.s3; height: parent.height; vertical-alignment: center;
             text <=> root.text; font-size: Theme.fs; color: Theme.text; single-line: true;
+            accessible-label: root.label != "" ? root.label : root.placeholder;
             edited => { root.edited(self.text); }
         }
     }

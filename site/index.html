@@ -61,6 +61,9 @@
       <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="2"><span class="tab-swap">Options</span></button>
       <button class="tab" role="tab" id="tab-3" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="3"><span class="tab-swap">History</span></button>
       <button class="tab" role="tab" id="tab-4" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="4"><span class="tab-swap">Light</span></button>
+      <button class="tab" role="tab" id="tab-5" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="5"><span class="tab-swap">Mocha</span></button>
+      <button class="tab" role="tab" id="tab-6" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="6"><span class="tab-swap">Ocean</span></button>
+      <button class="tab" role="tab" id="tab-7" aria-selected="false" aria-controls="stage" tabindex="-1" data-index="7"><span class="tab-swap">Matcha</span></button>
     </div>
     <div class="stage" id="stage" role="tabpanel" aria-labelledby="tab-0" data-dir="next">
       <figure class="shot" data-state="on"><img src="assets/download-dark.png" width="1086" height="753" alt="MediaGrab download screen with a link box, format chips and a queue, dark theme"></figure>
@@ -68,6 +71,9 @@
       <figure class="shot"><img src="assets/options-dark.png" width="1086" height="753" alt="MediaGrab options screen with trim, parallel downloads and speed limit, dark theme"></figure>
       <figure class="shot"><img src="assets/history-dark.png" width="1086" height="753" alt="MediaGrab history screen with past downloads, dark theme"></figure>
       <figure class="shot"><img src="assets/download-light.png" width="1086" height="753" alt="MediaGrab download screen, light theme"></figure>
+      <figure class="shot"><img src="assets/download-mocha.png" width="1086" height="753" alt="MediaGrab download screen, Mocha theme"></figure>
+      <figure class="shot"><img src="assets/download-ocean.png" width="1086" height="753" alt="MediaGrab download screen, Ocean theme"></figure>
+      <figure class="shot"><img src="assets/download-matcha.png" width="1086" height="753" alt="MediaGrab download screen, Matcha theme"></figure>
     </div>
   </div>
   </div>
@@ -104,7 +110,7 @@
     <h2 class="rise">Everything a download needs</h2>
     <div class="bento">
       <article class="card rise s3"><span class="ic" style="--i:url(assets/icons/music-note.svg)"></span><h3>Formats</h3><p>MP3, MP4, FLAC, M4A, WAV, OPUS and GIF clips.</p></article>
-      <article class="card rise s3"><span class="ic" style="--i:url(assets/icons/link.svg)"></span><h3>Many ways to add</h3><p>Paste links, drop a .txt list, or type a song name to search.</p></article>
+      <article class="card rise s3"><span class="ic" style="--i:url(assets/icons/link.svg)"></span><h3>Many ways to add</h3><p>Paste links, drop a .txt list, or search by name. Results show as cards with thumbnail, uploader and views. Use Previous and Next, or the arrow keys, to see more pages.</p></article>
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/clipboard.svg)"></span><h3>Clipboard watch</h3><p>Copied links join the queue by themselves.</p></article>
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/playlist.svg)"></span><h3>Playlists</h3><p>Pick items before the download starts.</p></article>
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/qr-code.svg)"></span><h3>Phone share</h3><p>Send a file to your phone with a QR code.</p></article>
@@ -113,16 +119,16 @@
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/files.svg)"></span><h3>Clean files</h3><p>Embed thumbnail, metadata and subtitles. Clean titles. Nine naming modes. Sort into folders.</p></article>
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/microphone-stage.svg)"></span><h3>Lyrics</h3><p>Synced .lrc files from lrclib.net.</p></article>
       <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/speaker-high.svg)"></span><h3>When done</h3><p>A toast, a chime, or shutdown at the end of the queue.</p></article>
-      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/sun.svg)"></span><h3>Themes</h3><p>Dark and light.</p></article>
-      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/pause.svg)"></span><h3>Control</h3><p>Pause, resume and cancel. Update yt-dlp from inside the app.</p></article>
-      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/chart-bar.svg)"></span><h3>History</h3><p>Every file you downloaded, with stats and CSV export.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/sun.svg)"></span><h3>Themes</h3><p>Dark, Light, Mocha, Ocean and Matcha. The window icon follows the theme.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/pause.svg)"></span><h3>Control</h3><p>Pause, resume and cancel. Update yt-dlp from inside the app. Right-click menu on text inputs. A Browse button picks the output folder.</p></article>
+      <article class="card rise s2"><span class="ic" style="--i:url(assets/icons/chart-bar.svg)"></span><h3>History</h3><p>Every download stays in history, with no limit. Stats and CSV export.</p></article>
     </div>
   </div>
 </section>
 
 <section class="sec" id="screens">
   <div class="wrap">
-    <h2 class="rise">Dark and light</h2>
+    <h2 class="rise">Five themes</h2>
     <div class="pair">
       <figure class="card shotcard rise"><img src="assets/history-dark.png" width="1086" height="753" alt="MediaGrab history screen, dark theme" loading="lazy"></figure>
       <figure class="card shotcard rise"><img src="assets/history-light.png" width="1086" height="753" alt="MediaGrab history screen, light theme" loading="lazy"></figure>
@@ -157,6 +163,7 @@
       <details><summary>Why does Windows SmartScreen warn me?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>The installer is not code signed yet. SmartScreen can show a warning for files it does not know. The source code is public, so you can read it or build the installer yourself.</p></div></details>
       <details><summary>Where does MediaGrab keep my data?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>Settings and history are in <code>%APPDATA%\yt_grab\data.json</code>. The uninstaller keeps this folder unless you tick the box.</p></div></details>
       <details><summary>Do I need to install yt-dlp or ffmpeg?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>No. The installer includes both. The bundled ffmpeg is an LGPL build. You can update yt-dlp from inside the app.</p></div></details>
+      <details><summary>How does MediaGrab update?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>The app checks for new versions. It installs an update only after a checksum check. After an update, it shows the release notes once.</p></div></details>
       <details><summary>Which sites work?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>The sites that yt-dlp supports. MediaGrab does the downloading through yt-dlp.</p></div></details>
       <details><summary>What may I download?<span class="chev" style="--i:url(assets/icons/caret-down.svg)"></span></summary><div class="ans"><p>Download only content that you have the right to download.</p></div></details>
     </div>

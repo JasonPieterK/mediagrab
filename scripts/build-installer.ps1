@@ -4,8 +4,11 @@ $ErrorActionPreference = 'Stop'
 $YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
 $YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'
 # LGPL build only (LGPL 3 or later, built with --enable-version3). Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
-$FfmpegUrl     = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip'
-$FfmpegSumsUrl = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256'
+# Pinned to one dated release. To update: pick a newer autobuild-* tag and its win64-lgpl asset name.
+$FfmpegTag     = 'autobuild-2026-12-10-15-30'
+$FfmpegUrl     = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FfmpegTag/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip"
+$FfmpegSumsUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FfmpegTag/checksums.sha256"
+$FfmpegPin     = "$FfmpegTag " + (Split-Path $FfmpegUrl -Leaf)
 
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -20,7 +23,7 @@ function Test-Sum($File, $SumsUrl, $Name) {
     if ($raw -is [byte[]]) { $raw = [Text.Encoding]::UTF8.GetString($raw) }
     $sums = $raw -split "`n"
   }
-  catch { Write-Warning "No checksum file for $Name. Not verified."; return }
+  catch { throw "Cannot fetch checksum file for ${Name}: $_" }
   $line = $sums | Where-Object { $_ -like "*$Name*" } | Select-Object -First 1
   if (-not $line) { throw "No checksum entry for $Name" }
   $want = ($line -split '\s+')[0].ToLower()
@@ -57,12 +60,14 @@ try {
     Test-Sum "$Tmp\yt-dlp.exe" $YtdlpSumsUrl 'yt-dlp.exe'
     Copy-Item "$Tmp\yt-dlp.exe" "$Bin\yt-dlp.exe"
   }
-  if (-not (Test-Path "$Bin\ffmpeg.exe")) {
+  $VerFile = "$Bin\ffmpeg.version"
+  if (-not (Test-Path "$Bin\ffmpeg.exe") -or -not (Test-Path $VerFile) -or ((Get-Content $VerFile -Raw).Trim() -ne $FfmpegPin)) {
     Write-Host "Download ffmpeg: $FfmpegUrl"
     Invoke-WebRequest $FfmpegUrl -OutFile "$Tmp\ffmpeg.zip" -UseBasicParsing
     Test-Sum "$Tmp\ffmpeg.zip" $FfmpegSumsUrl (Split-Path $FfmpegUrl -Leaf)
     Expand-Archive "$Tmp\ffmpeg.zip" "$Tmp\ff" -Force
-    Copy-Item (Get-ChildItem "$Tmp\ff" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName "$Bin\ffmpeg.exe"
+    Copy-Item (Get-ChildItem "$Tmp\ff" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName "$Bin\ffmpeg.exe" -Force
+    Set-Content $VerFile $FfmpegPin -Encoding ascii
   }
 
   Write-Host 'Build installer'

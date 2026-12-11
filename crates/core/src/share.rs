@@ -3,9 +3,11 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const MAX_CONNS: usize = 16;
 
 pub struct ShareServer {
     stop: Arc<AtomicBool>,
@@ -74,30 +76,37 @@ pub fn share_files_on(
     host: &str,
 ) -> std::io::Result<(ShareServer, String)> {
     let token = token();
-    let files: HashMap<String, PathBuf> = paths
-        .iter()
-        .filter(|p| p.is_file())
-        .filter_map(|p| {
-            Some((
-                format!("/{token}/{}", enc(p.file_name()?.to_str()?)),
-                p.clone(),
-            ))
-        })
-        .collect();
+    let mut files: HashMap<String, PathBuf> = HashMap::new();
+    for (i, p) in paths.iter().filter(|p| p.is_file()).enumerate() {
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let mut key = format!("/{token}/{}", enc(name));
+        if files.contains_key(&key) {
+            key = format!("/{token}/{i}-{}", enc(name));
+        }
+        files.insert(key, p.clone());
+    }
     let listener = TcpListener::bind(bind)?;
     let addr = listener.local_addr()?;
     let stop = Arc::new(AtomicBool::new(false));
     let (flag, index) = (stop.clone(), format!("/{token}/"));
     std::thread::spawn(move || {
         let files = Arc::new(files);
+        let live = Arc::new(AtomicUsize::new(0));
         for conn in listener.incoming() {
             if flag.load(Ordering::SeqCst) {
                 break;
             }
             if let Ok(c) = conn {
-                let (files, index) = (files.clone(), index.clone());
+                if live.fetch_add(1, Ordering::SeqCst) >= MAX_CONNS {
+                    live.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
+                let (files, index, live) = (files.clone(), index.clone(), live.clone());
                 std::thread::spawn(move || {
                     let _ = handle(c, &files, &index);
+                    live.fetch_sub(1, Ordering::SeqCst);
                 });
             }
         }
@@ -112,8 +121,11 @@ pub fn share_files(paths: &[PathBuf]) -> std::io::Result<(ShareServer, String)> 
 }
 
 fn handle(mut c: TcpStream, files: &HashMap<String, PathBuf>, index: &str) -> std::io::Result<()> {
+    // A silent or endless client must not hold a thread.
+    c.set_read_timeout(Some(Duration::from_secs(5)))?;
+    c.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut line = String::new();
-    BufReader::new(c.try_clone()?).read_line(&mut line)?;
+    BufReader::new(c.try_clone()?.take(8192)).read_line(&mut line)?;
     let mut it = line.split_whitespace();
     let path = match (it.next(), it.next()) {
         (Some("GET"), Some(p)) => p,
@@ -196,6 +208,24 @@ mod tests {
         assert!(get(port, &format!("/{tok}/a%20b.txt")).ends_with("hello"));
         assert!(get(port, &format!("/{tok}/secret.txt")).starts_with("HTTP/1.1 404"));
         assert!(get(port, "/a%20b.txt").starts_with("HTTP/1.1 404"));
+        srv.stop();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn same_name_gets_index_key() {
+        let dir = std::env::temp_dir().join(format!("mg_share2_{}", std::process::id()));
+        let (d1, d2) = (dir.join("1"), dir.join("2"));
+        std::fs::create_dir_all(&d1).unwrap();
+        std::fs::create_dir_all(&d2).unwrap();
+        let (a, b) = (d1.join("x.txt"), d2.join("x.txt"));
+        std::fs::write(&a, "one").unwrap();
+        std::fs::write(&b, "two").unwrap();
+        let (srv, url) = share_files_on(&[a, b], "127.0.0.1:0", "127.0.0.1").unwrap();
+        let port = srv.addr.port();
+        let tok = url.trim_end_matches('/').rsplit('/').next().unwrap().to_string();
+        assert!(get(port, &format!("/{tok}/x.txt")).ends_with("one"));
+        assert!(get(port, &format!("/{tok}/1-x.txt")).ends_with("two"));
         srv.stop();
         let _ = std::fs::remove_dir_all(dir);
     }
