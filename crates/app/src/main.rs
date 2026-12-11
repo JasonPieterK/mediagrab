@@ -2,6 +2,7 @@
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
 mod opts;
+mod tips;
 
 slint::include_modules!();
 
@@ -89,6 +90,7 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
     st.set_st_lists(s.playlists as i32);
     st.set_tip(store::tip_of_the_day().into());
+    st.set_dl_tip(tips::download_tip().into());
 }
 
 fn open(p: &Path) {

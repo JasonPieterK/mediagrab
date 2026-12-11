@@ -6,7 +6,7 @@ use mediagrab_core::{share, store};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
-const THEMES: [&str; 5] = ["dark", "light", "mocha", "ocean", "matcha"];
+const THEMES: [&str; 7] = ["dark", "light", "mocha", "ocean", "matcha", "snow", "sakura"];
 const LIMITS: [&str; 3] = ["", "2M", "5M"];
 const COOKIES: [&str; 4] = ["", "chrome", "edge", "firefox"];
 const SORTS: [&str; 3] = ["", "channel", "format"];
@@ -52,7 +52,7 @@ fn quality_idx(mode: &str, q: &str) -> i32 {
 
 pub fn set_theme(ui: &MainWindow, i: i32) {
     let t = ui.global::<Theme>();
-    let i = i.clamp(0, 4);
+    let i = i.clamp(0, THEMES.len() as i32 - 1);
     let b = t.get_blend();
     if i == t.get_idx() {
         return;
@@ -154,7 +154,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
     };
     d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
     let t = ui.global::<Theme>();
-    d.theme = THEMES[t.get_idx().clamp(0, 4) as usize].into();
+    d.theme = THEMES[t.get_idx().clamp(0, THEMES.len() as i32 - 1) as usize].into();
     d.extra
         .insert("reduce_motion".into(), t.get_reduce().into());
     d.extra
