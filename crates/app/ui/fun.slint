@@ -1,7 +1,7 @@
 // Fun bits: confetti burst, sidebar mascot, badge strip.
 import { Theme } from "theme.slint";
 import { AppState } from "state.slint";
-import { Card } from "components.slint";
+import { Card, Icon } from "components.slint";
 
 // Pieces fly out of the upper middle, fall and fade. `p` runs 0 to 1 over 1.6 s.
 export component Confetti inherits Rectangle {
@@ -30,15 +30,15 @@ component Bob inherits Rectangle {
     init => { ph = 1; }
     width: 28px; height: 28px;
     animate ph {
-        duration: kind == 0 ? 1800ms : kind == 1 ? 260ms : kind == 2 ? 280ms : 60ms;
+        duration: kind == 1 ? 260ms : kind == 2 ? 280ms : 60ms;
         easing: ease-in-out; iteration-count: -1; direction: alternate;
     }
     Rectangle {
-        x: 3px + (kind == 3 ? (ph - 0.5) * 4px : 0px);
-        y: 3px + (kind == 0 ? -2px * ph : kind == 1 ? -1.5px * ph : kind == 2 ? -7px * ph : 0px);
-        width: 22px; height: 22px; border-radius: 5px; background: Theme.acc; clip: true;
+        x: kind == 3 ? (ph - 0.5) * 4px : 0px;
+        y: kind == 1 ? -1.5px * ph : kind == 2 ? -7px * ph : 0px;
+        width: 28px; height: 28px; border-radius: 6px; background: Theme.acc; clip: true;
         transform-rotation: kind == 1 ? -9deg + 18deg * ph : 0deg;
-        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 22px; height: 22px; }
+        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; }
     }
 }
 
@@ -52,21 +52,36 @@ export component Mascot inherits Rectangle {
     changed n-failed => { if n-failed > 0 { burst = 3; off.running = true; } }
     off := Timer { running: false; interval: 1200ms; triggered => { burst = 0; self.running = false; } }
     width: 28px; height: 28px;
-    if !Theme.reduce: Bob { kind: root.kind; }
-    if Theme.reduce: Rectangle { width: 22px; height: 22px; border-radius: 5px; background: Theme.acc; clip: true;
-        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 22px; height: 22px; } }
+    if !Theme.reduce && kind != 0: Bob { kind: root.kind; }
+    if Theme.reduce || kind == 0: Rectangle { width: 28px; height: 28px; border-radius: 6px; background: Theme.acc; clip: true;
+        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; } }
 }
 
 export component BadgeStrip inherits Card {
     private property <length> cw: (self.width - 2 * Theme.s4) / 4;
     height: 2 * 44px + 2 * Theme.s4 - 4px;
+    pure function glyph(id: string) -> string {
+        id == "first" ? "download-simple" : id == "files10" ? "files" : id == "files100" ? "trophy" : id == "files500" ? "hard-drives"
+        : id == "streak7" ? "flame" : id == "night" ? "moon" : "film-strip"
+    }
+    pure function tile(id: string) -> color {
+        id == "first" ? Theme.blue-b : id == "files10" ? Theme.teal-b : id == "files100" ? Theme.green-b : id == "files500" ? Theme.gp-b
+        : id == "streak7" ? Theme.red-b : id == "night" ? Theme.blue-b : Theme.teal-b
+    }
+    pure function tone(id: string) -> color {
+        id == "first" ? Theme.blue-f : id == "files10" ? Theme.teal-f : id == "files100" ? Theme.green-f : id == "files500" ? Theme.gp-f
+        : id == "streak7" ? Theme.red-f : id == "night" ? Theme.blue-f : Theme.teal-f
+    }
     for b[i] in AppState.badges: Rectangle {
         x: Theme.s4 + mod(i, 4) * cw; y: Theme.s4 + floor(i / 4) * 44px;
         width: cw - Theme.s2; height: 40px; border-radius: Theme.r2;
-        background: b.got ? Theme.green-b : Theme.hover;
-        VerticalLayout { padding-left: Theme.s3; padding-right: Theme.s3; alignment: center;
-            Text { text: b.name; color: b.got ? Theme.green-f : Theme.muted; font-size: Theme.fs-small; font-weight: 600; overflow: elide; }
-            Text { text: b.got ? "Earned" : b.desc; color: b.got ? Theme.green-f : Theme.muted; font-size: 11px; overflow: elide; }
+        background: tile(b.id); opacity: b.got ? 1 : 0.5;
+        HorizontalLayout { padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2;
+            VerticalLayout { alignment: center; Icon { name: glyph(b.id); tint: tone(b.id); size: 18px; } }
+            VerticalLayout { alignment: center;
+                Text { text: b.name; color: tone(b.id); font-size: Theme.fs-small; font-weight: 600; overflow: elide; }
+                Text { text: b.got ? "Earned" : b.desc; color: tone(b.id); font-size: 11px; overflow: elide; }
+            }
         }
     }
 }

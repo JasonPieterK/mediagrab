@@ -6,7 +6,7 @@ import { WrappedState } from "funstate.slint";
 export component WrappedDialog inherits Rectangle {
     visible: self.opacity > 0;
     opacity: WrappedState.open ? 1 : 0;
-    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
     background: #00000080;
     TouchArea { clicked => { WrappedState.open = false; } }
     fs := FocusScope {

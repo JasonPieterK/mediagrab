@@ -25,7 +25,7 @@ component Lane inherits Rectangle {
             runner := Rectangle {
                 width: 24px; height: 24px; y: (parent.height - self.height) / 2;
                 x: (parent.width - self.width - 16px) * Math.max(0, Math.min(1, job.pct / 100));
-                animate x { duration: Theme.d(520ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate x { duration: Theme.d(520ms); easing: Theme.curve; }
                 Rectangle { border-radius: 12px; background: Theme.blue-b; }
                 Icon { x: 4px; y: 4px; name: "download-simple"; size: 16px; tint: root.tone; rot: -90deg; }
             }

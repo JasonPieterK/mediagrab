@@ -124,6 +124,7 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
     let got: Vec<BadgeItem> = mediagrab_core::badges::ALL
         .iter()
         .map(|b| BadgeItem {
+            id: b.0.into(),
             name: b.1.into(),
             desc: b.2.into(),
             got: a.data.badges.iter().any(|x| x == b.0),
