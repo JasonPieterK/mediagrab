@@ -6,6 +6,7 @@ import { BadgeStrip } from "fun.slint";
 import { AppState } from "state.slint";
 import { Shell } from "shell.slint";
 import { EmptyState } from "overlays.slint";
+import { WrappedState } from "funstate.slint";
 import { ListView } from "std-widgets.slint";
 import { LibState, HistFilters } from "library.slint";
 
@@ -30,6 +31,7 @@ export component HistoryScreen inherits Screen {
 
     r0 := Reveal { on: root.on; i: 0;
         Head { title: "History"; lead: "Every file you downloaded.";
+            Button { text: "Wrapped"; icon: "star"; clicked => { WrappedState.show(); } }
             Button { text: "Phone share"; icon: "qr-code"; clicked => { AppState.share(); } }
             Button { text: "Export CSV"; icon: "export"; clicked => { AppState.export-csv(); } }
         }

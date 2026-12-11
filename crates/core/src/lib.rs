@@ -4,6 +4,7 @@
 pub mod badges;
 pub mod cmd;
 pub mod engine;
+pub mod fun;
 pub mod job;
 pub mod library;
 pub mod lyrics;

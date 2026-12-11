@@ -275,6 +275,12 @@ impl App {
 
     fn item(&self, e: &Entry) -> JobItem {
         let s = &e.snap;
+        let bps = |e: &Entry| match e.st {
+            St::Running if !e.snap.paused => e.snap.speeds.back().copied().unwrap_or(0.0),
+            _ => 0.0,
+        };
+        let live = self.entries.iter().filter(|e| bps(e) > 0.0).count();
+        let top = self.entries.iter().map(bps).fold(0.0, f64::max);
         let (state, pct) = match e.st {
             St::Queued => ("queued", 0.0),
             St::Running => (if s.paused { "paused" } else { "running" }, s.pct),
@@ -307,6 +313,7 @@ impl App {
             state: state.into(),
             opened: e.seen,
             removing: e.gone.is_some(),
+            fast: live > 1 && bps(e) >= top,
             path: match e.st {
                 St::Done => s
                     .files

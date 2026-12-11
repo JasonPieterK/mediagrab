@@ -5,6 +5,7 @@ import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 import { SkeletonRows, EmptyState } from "overlays.slint";
+import { FunState } from "funstate.slint";
 
 export component HomeScreen inherits Screen {
     private property <[string]> mp3-q: ["Best", "192k", "128k"];
@@ -92,6 +93,7 @@ export component HomeScreen inherits Screen {
                         Button { text: "Search by name"; icon: "magnifying-glass"; ghost: true; clicked => { AppState.search(AppState.link-text); } }
                         Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(); } }
                         Button { text: "Channels"; icon: "bookmark-simple"; ghost: true; clicked => { AppState.channels(); } }
+                        Button { text: "Surprise me"; icon: "star"; ghost: true; clicked => { FunState.surprise(); } }
                         Rectangle { }
                         Button { text: "Add to queue"; icon: "download-simple"; primary: true; slide: true; clicked => { AppState.add-link(); } }
                     }

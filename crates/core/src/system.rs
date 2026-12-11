@@ -172,6 +172,7 @@ mod tests {
             size: 5,
             url: "u".into(),
             path: "p".into(),
+            ..Default::default()
         };
         export_csv(&[r], &p).unwrap();
         let t = std::fs::read(&p).unwrap();

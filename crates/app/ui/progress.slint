@@ -7,6 +7,8 @@ import { AppState } from "state.slint";
 import { Shell } from "shell.slint";
 import { EmptyState, JobDetail } from "overlays.slint";
 import { ScheduleRow } from "engine.slint";
+import { FunState } from "funstate.slint";
+import { RaceView } from "race.slint";
 
 export component ProgressScreen inherits Screen {
     private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent", "Retro", "Wood"];
@@ -14,12 +16,15 @@ export component ProgressScreen inherits Screen {
         Head {
             title: "Queue";
             lead: AppState.n-running + " running, " + AppState.n-paused + " paused, " + AppState.n-failed + " failed. Parallel: " + AppState.o-parallel + ".";
+            Button { text: FunState.race ? "List view" : "Race view"; icon: "speedometer"; clicked => { FunState.race = !FunState.race; FunState.race-changed(); } }
             Button { text: "Pause all"; icon: "pause"; clicked => { AppState.pause-all(); } }
             Button { text: "Cancel all"; icon: "stop"; clicked => { AppState.cancel-all(); } }
         }
     }
     Reveal { on: root.on; i: 1;
-        Card { VerticalLayout {
+        VerticalLayout {
+        if FunState.race: RaceView { }
+        if !FunState.race: Card { VerticalLayout {
             if AppState.jobs.length == 0: EmptyState { icon: "queue"; text: "No jobs yet. Add links to start."; action: "Add links"; clicked => { Shell.goto-req = 0; } }
             for j[n] in AppState.jobs: JobRow {
                 job: j; i: n;
@@ -30,6 +35,7 @@ export component ProgressScreen inherits Screen {
             }
             if Shell.job-sel >= 0 && Shell.job-sel < AppState.jobs.length: JobDetail { job: AppState.jobs[Shell.job-sel]; n: Shell.job-sel; count: AppState.jobs.length; }
         } }
+        }
     }
     Reveal { on: root.on; i: 2; ScheduleRow { } }
     Reveal { on: root.on; i: 3;

@@ -13,8 +13,10 @@ import { Palette, UndoToast, DropOverlay } from "overlays.slint";
 import { LibState, LibDialogs } from "library.slint";
 import { EngineState, ResumeBar, PlaylistPicker, PlRow, CpRow } from "engine.slint";
 import { Confetti, Mascot } from "fun.slint";
+import { WrappedDialog } from "wrapped.slint";
+import { FunState, WrappedState, WrapStat } from "funstate.slint";
 export { MiniPlayer } from "mini.slint";
-export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow }
+export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow, FunState, WrappedState, WrapStat }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -263,4 +265,5 @@ export component MainWindow inherits Window {
     LibDialogs { }
     PlaylistPicker { }
     Confetti { width: parent.width; height: parent.height; }
+    WrappedDialog { }
 }
