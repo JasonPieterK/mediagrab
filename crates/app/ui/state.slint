@@ -5,6 +5,8 @@ export struct WnItem { fixed: bool, text: string, first: bool }
 export struct JobItem {
     title: string, sub: string, pos: string, pct: float, speed: string, eta: string,
     err: string, icon: string,
+    // link host (clickable, opens url) and the fetched thumbnail; empty image keeps the icon
+    host: string, url: string, thumb: image,
     // queued, running, paused, done, error
     state: string,
     // false for the first tick, so the row grows in (motion 23)
