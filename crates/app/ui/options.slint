@@ -42,7 +42,8 @@ export component OptionsScreen inherits Screen {
     }
     Reveal { on: root.on; i: 2;
         Card { VerticalLayout {
-            SwitchRow { icon: "image"; title: "Extras"; sub: "Thumbnail, metadata, subtitles"; checked <=> AppState.o-extras; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "image"; title: "Extras"; sub: "Metadata and subtitles"; checked <=> AppState.o-extras; toggled => { AppState.opts-changed(); } }
+            SwitchRow { icon: "image"; title: "Cover art"; sub: "Put the thumbnail in the file as artwork"; checked <=> AppState.o-cover; toggled => { AppState.opts-changed(); } }
             SwitchRow { icon: "note-pencil"; title: "Clean titles"; sub: "Remove \"Official Video\" and \"4K\""; checked <=> AppState.o-clean; toggled => { AppState.opts-changed(); } }
             SwitchRow { icon: "microphone-stage"; title: "Synced lyrics"; sub: "Save a .lrc file next to each song"; checked <=> AppState.o-lyrics; toggled => { AppState.opts-changed(); } }
             SwitchRow { icon: "bookmark-simple"; title: "Skip known files"; sub: "Use the archive for each format"; checked <=> AppState.o-dedupe; toggled => { AppState.opts-changed(); } }
