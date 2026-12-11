@@ -77,6 +77,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
     let st = ui.global::<AppState>();
     st.set_o_playlist(o.playlist);
     st.set_o_extras(o.extras);
+    st.set_o_cover(o.cover);
     st.set_o_dedupe(o.dedupe);
     st.set_o_clean(o.clean);
     st.set_o_sponsor(o.sponsor);
@@ -146,6 +147,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
     *o = Opts {
         playlist: st.get_o_playlist(),
         extras: st.get_o_extras(),
+        cover: st.get_o_cover(),
         dedupe: st.get_o_dedupe(),
         clean: st.get_o_clean(),
         sponsor: st.get_o_sponsor(),
