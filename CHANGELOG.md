@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 - 2026-12-11
+### Fixed
+- Updates resume after a slow or dropped connection instead of stopping.
+
 ## 0.8.1 - 2026-12-11
 ### Changed
 - Smooth squircle corners on cards, buttons, chips, dialogs and badges.
