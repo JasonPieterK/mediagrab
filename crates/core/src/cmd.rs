@@ -142,6 +142,11 @@ pub fn is_playlist(url: &str) -> bool {
     url.contains("list=") || url.contains("/playlist")
 }
 
+/// Fragment threads per job. Total stays near 12 connections whatever the job count.
+fn frag_threads(parallel: u32) -> u32 {
+    (12 / parallel.max(1)).clamp(2, 8)
+}
+
 pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String> {
     let o = &cfg.opts;
     let mode = cfg.mode;
@@ -164,7 +169,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "never",
         "--no-warnings",
         "-N",
-        "8",
+        &frag_threads(o.parallel).to_string(),
         "--http-chunk-size",
         "10M",
         "--continue",
@@ -437,6 +442,18 @@ mod tests {
         let c = build_cmd("yt", "U", &a, false);
         assert!(has(&c, &["-S", "lang:es"]) && !has(&c, &["--write-subs"]));
     }
+    #[test]
+    fn fragment_threads_follow_parallel() {
+        for (p, n) in [(0, "8"), (1, "8"), (2, "6"), (3, "4"), (6, "2"), (20, "2")] {
+            let mut k = cfg(Mode::Mp3);
+            k.opts.parallel = p;
+            let c = build_cmd("yt-dlp", "u", &k, false);
+            assert!(has(&c, &["-N", n]), "parallel {p}");
+            assert!(has(&c, &["--http-chunk-size", "10M"]));
+            assert!(!c.iter().any(|a| a == "--no-part"));
+        }
+    }
+
     #[test]
     fn playlist_detect() {
         assert!(is_playlist("https://x/watch?v=1&list=2"));
