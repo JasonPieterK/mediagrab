@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 - 2026-12-12
+### New
+- Queue rows show the thumbnail, title, channel, length and a link.
+- A Cover art option puts the thumbnail in the file as artwork. It is on by default and works without Extras.
+### Fixed
+- Chip edges draw clean.
+
 ## 0.8.2 - 2026-12-11
 ### Fixed
 - Updates resume after a slow or dropped connection instead of stopping.
