@@ -1,6 +1,7 @@
 // Basic controls. Curves and times come from docs/design/animation.md.
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
+import { AppState } from "state.slint";
 
 export component Icon inherits Rectangle {
     in property <string> name;
@@ -85,8 +86,8 @@ export component Button inherits Rectangle {
             animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
         }
     }
-    Focus { radius: root.border-radius; act => { root.clicked(); } }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    Focus { radius: root.border-radius; act => { root.clicked(); if root.primary { AppState.click-sound(); } } }
+    ta := TouchArea { clicked => { root.clicked(); if root.primary { AppState.click-sound(); } } }
 }
 
 export component IconButton inherits Rectangle {

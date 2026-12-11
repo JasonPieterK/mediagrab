@@ -153,27 +153,51 @@ pub fn day_string(days: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Local day number. Same scale as UTC days, so `day_string` works.
 #[cfg(windows)]
-pub fn today() -> i64 {
-    #[repr(C)]
-    #[derive(Default)]
-    struct SystemTime {
-        y: u16,
-        m: u16,
-        dow: u16,
-        d: u16,
-        h: u16,
-        mi: u16,
-        s: u16,
-        ms: u16,
-    }
+#[repr(C)]
+#[derive(Default)]
+struct SystemTime {
+    y: u16,
+    m: u16,
+    dow: u16,
+    d: u16,
+    h: u16,
+    mi: u16,
+    s: u16,
+    ms: u16,
+}
+
+#[cfg(windows)]
+fn local_time() -> SystemTime {
     extern "system" {
         fn GetLocalTime(t: *mut SystemTime);
     }
     let mut t = SystemTime::default();
     // SAFETY: t is a valid SYSTEMTIME. The call only writes to it.
     unsafe { GetLocalTime(&mut t) };
+    t
+}
+
+/// Local hour 0 to 23.
+#[cfg(windows)]
+pub fn local_hour() -> u8 {
+    local_time().h as u8
+}
+
+/// UTC hour. No time zone data without extra crates.
+#[cfg(not(windows))]
+pub fn local_hour() -> u8 {
+    (SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+        / 3600
+        % 24) as u8
+}
+
+/// Local day number. Same scale as UTC days, so `day_string` works.
+#[cfg(windows)]
+pub fn today() -> i64 {
+    let t = local_time();
     // Days from civil date.
     let (y, m, d) = (
         i64::from(t.y) - i64::from(t.m <= 2),

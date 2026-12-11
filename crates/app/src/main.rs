@@ -89,6 +89,15 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
     st.set_st_lists(s.playlists as i32);
     st.set_tip(store::tip_of_the_day().into());
+    let got: Vec<BadgeItem> = mediagrab_core::badges::ALL
+        .iter()
+        .map(|b| BadgeItem {
+            name: b.1.into(),
+            desc: b.2.into(),
+            got: a.data.badges.iter().any(|x| x == b.0),
+        })
+        .collect();
+    st.set_badges(ModelRc::new(VecModel::from(got)));
 }
 
 fn open(p: &Path) {
@@ -454,6 +463,13 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     st.on_play_chime(|| {
         with(|a| system::play_chime(&a.data.chime, true));
+    });
+    st.on_click_sound(|| {
+        with(|a| {
+            if a.data.extra.get("ui_sounds").and_then(|v| v.as_bool()) == Some(true) {
+                system::play_click(&a.data.chime);
+            }
+        });
     });
     st.on_open_path(|p| open(Path::new(p.as_str())));
     st.on_open_file(|p| open_file(&p, false));

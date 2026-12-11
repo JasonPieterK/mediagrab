@@ -188,6 +188,11 @@ impl App {
                 .any(|e| matches!(e.st, St::Queued | St::Running))
             {
                 self.running = false;
+                let ok = |e: &Entry| e.st == St::Done;
+                if self.entries.iter().any(ok) && self.entries.iter().all(|e| ok(e) || e.st == St::Cancelled) {
+                    let st = ui.global::<AppState>();
+                    st.set_done_tick(st.get_done_tick() + 1);
+                }
                 if self.data.opts.shutdown && !self.entries.is_empty() {
                     system::schedule_shutdown(60);
                     crate::toast(
@@ -208,6 +213,7 @@ impl App {
         e.st = if e.snap.ok { St::Done } else { St::Error };
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
+        let mut badges = vec![];
         if ok && !snap.skipped {
             store::record(
                 &self.dir,
@@ -216,6 +222,10 @@ impl App {
                 mode.as_str(),
                 playlists,
             );
+            badges = mediagrab_core::badges::award(&mut self.data, store::local_hour());
+            if !badges.is_empty() {
+                let _ = store::save(&self.dir, &self.data);
+            }
             if self.data.opts.lyrics && mode.is_audio() {
                 let files = snap.files.clone();
                 std::thread::spawn(move || {
@@ -231,7 +241,8 @@ impl App {
         }
         system::play_chime(&self.data.chime, ok);
         let msg = if ok {
-            format!("Done: {}", snap.title)
+            let b = if badges.is_empty() { String::new() } else { format!(". Badge: {}", badges.join(", ")) };
+            format!("Done: {}{b}", snap.title)
         } else {
             format!("Failed: {}", snap.title)
         };

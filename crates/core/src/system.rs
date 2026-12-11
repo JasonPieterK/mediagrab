@@ -3,13 +3,17 @@
 use std::io::Write;
 use std::path::Path;
 
-pub const CHIMES: &[(&str, &[(u32, u32)])] = &[
-    ("soft", &[(880, 90), (1175, 90), (1568, 160)]),
-    ("arcade", &[(523, 70), (659, 70), (784, 70), (1047, 180)]),
-    ("bell", &[(1319, 300), (988, 380)]),
-    ("silent", &[]),
+type Notes = &'static [(u32, u32)];
+/// name, done, error, click. Notes are (Hz, ms) for `Beep`.
+pub const PACKS: &[(&str, Notes, Notes, Notes)] = &[
+    ("soft", &[(880, 90), (1175, 90), (1568, 160)], FAIL, &[(1500, 8)]),
+    ("arcade", &[(523, 70), (659, 70), (784, 70), (1047, 180)], &[(220, 90), (165, 90), (110, 180)], &[(1047, 10)]),
+    ("bell", &[(1319, 300), (988, 380)], &[(523, 250), (440, 350)], &[(1760, 10)]),
+    ("silent", &[], FAIL, &[]),
+    ("retro", &[(440, 60), (440, 60), (880, 160)], &[(150, 120), (100, 200)], &[(660, 12)]),
+    ("wood", &[(392, 50), (330, 50), (262, 120)], &[(196, 100), (147, 160)], &[(300, 15)]),
 ];
-const FAIL: &[(u32, u32)] = &[(330, 200), (247, 260)];
+const FAIL: Notes = &[(330, 200), (247, 260)];
 
 #[cfg(windows)]
 #[link(name = "kernel32")]
@@ -19,14 +23,16 @@ extern "system" {
 
 /// Play a chime in a thread. Does nothing outside Windows.
 pub fn play_chime(name: &str, ok: bool) {
-    if ok && name == "silent" {
-        return;
-    }
-    let notes: &'static [(u32, u32)] = if ok {
-        CHIMES.iter().find(|c| c.0 == name).map_or(&[], |c| c.1)
-    } else {
-        FAIL
-    };
+    let p = PACKS.iter().find(|c| c.0 == name).unwrap_or(&PACKS[0]);
+    play(if ok { p.1 } else { p.2 });
+}
+
+/// Short click for primary buttons. Does nothing for "silent".
+pub fn play_click(name: &str) {
+    play(PACKS.iter().find(|c| c.0 == name).map_or(&[], |p| p.3));
+}
+
+fn play(notes: Notes) {
     #[cfg(windows)]
     std::thread::spawn(move || {
         for &(f, ms) in notes {

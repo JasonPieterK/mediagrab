@@ -11,6 +11,7 @@ export struct JobItem {
     path: string,
 }
 export struct HistItem { title: string, fmt: string, date: string, size: string, path: string }
+export struct BadgeItem { name: string, desc: string, got: bool }
 export struct PresetItem { name: string, desc: string }
 export struct ResultItem { id: string, title: string, sub: string, dur: string, views: string, thumb: image }
 
@@ -65,6 +66,10 @@ export global AppState {
     // "What's new" dialog after an update
     in-out property <bool> wn-open: false;
     in property <[string]> wn-items;
+    // fun: queue-finished counter (confetti, mascot hop), badges, settings
+    in-out property <int> done-tick; in-out property <[BadgeItem]> badges;
+    in-out property <bool> o-celebrate: true; in-out property <bool> o-ui-sounds: false;
+    callback click-sound();
     // toast
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
