@@ -24,6 +24,9 @@ pub struct Entry {
     pub quality: String,
     pub st: St,
     pub snap: Snapshot,
+    /// Title, channel and duration from `ytdlp::meta`, plus the thumbnail. Fetched once per entry.
+    info: Option<ytdlp::Meta>,
+    thumb: slint::Image,
     seen: bool,
     job: Option<Arc<Mutex<Job>>>,
     shared: Option<Arc<Mutex<Snapshot>>>,
@@ -86,6 +89,8 @@ impl App {
             quality,
             st: St::Queued,
             snap,
+            info: None,
+            thumb: slint::Image::default(),
             seen: false,
             job: None,
             shared: None,
@@ -95,6 +100,9 @@ impl App {
         });
         self.model.push(JobItem::default());
         crate::engine::queued(self, url);
+        if let Some(exe) = self.exe.clone() {
+            fetch_info(exe, url.into());
+        }
         true
     }
 
@@ -292,11 +300,22 @@ impl App {
         let sub = match e.st {
             St::Done if s.skipped => "Already saved".to_string(),
             St::Done => format!("Saved {} file(s)", s.files.len()),
-            _ => format!("{label} - {}", host(&e.url)),
+            _ => match &e.info {
+                Some(m) => [label.as_str(), &m.channel, &m.dur]
+                    .iter()
+                    .filter(|t| !t.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                None => label,
+            },
         };
         JobItem {
             title: s.title.as_str().into(),
             sub: sub.into(),
+            host: host(&e.url).into(),
+            url: e.url.as_str().into(),
+            thumb: e.thumb.clone(),
             pos: s.pos.as_str().into(),
             pct: pct as f32,
             speed: s.speed.as_str().into(),
@@ -399,7 +418,7 @@ impl App {
             e.done = Arc::default();
             e.snap = Snapshot {
                 url: e.url.clone(),
-                title: host(&e.url),
+                title: e.info.as_ref().map_or_else(|| host(&e.url), |m| m.title.clone()),
                 speed: "--".into(),
                 eta: "--".into(),
                 ..Default::default()
@@ -407,6 +426,46 @@ impl App {
             self.running = true;
         }
     }
+}
+
+/// Fetch title, channel, duration and thumbnail off the UI thread. On failure the row keeps the host text.
+fn fetch_info(exe: String, url: String) {
+    std::thread::spawn(move || {
+        let Some(m) = ytdlp::meta(&exe, &url) else {
+            return;
+        };
+        // Only YouTube ids have an i.ytimg.com thumbnail.
+        let yt = host(&url).contains("youtu");
+        let px = yt
+            .then(|| image::load_from_memory(&ytdlp::thumbnail_bytes(&m.id)).ok())
+            .flatten()
+            .map(|img| {
+                let rgb = img.to_rgb8();
+                slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+                    rgb.as_raw(),
+                    rgb.width(),
+                    rgb.height(),
+                )
+            });
+        let _ = slint::invoke_from_event_loop(move || {
+            crate::with(|a| {
+                let Some(e) = a.entries.iter_mut().find(|e| e.url == url && e.info.is_none()) else {
+                    return;
+                };
+                // The job may already show the real title; only replace the host placeholder.
+                if e.snap.title == host(&url) && !m.title.is_empty() {
+                    e.snap.title = m.title.clone();
+                }
+                if let Some(px) = px {
+                    e.thumb = slint::Image::from_rgb8(px);
+                }
+                e.info = Some(m);
+                if let Some(ui) = a.ui.upgrade() {
+                    a.sync(&ui);
+                }
+            });
+        });
+    });
 }
 
 static RELEASE: Mutex<Option<mediagrab_core::update::Release>> = Mutex::new(None);

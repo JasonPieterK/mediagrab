@@ -43,6 +43,8 @@ impl Mode {
 pub struct Opts {
     pub playlist: bool,
     pub extras: bool,
+    /// Embed the thumbnail as cover art (not for GIF or WAV).
+    pub cover: bool,
     pub dedupe: bool,
     pub clean: bool,
     pub sponsor: bool,
@@ -69,6 +71,7 @@ impl Default for Opts {
         Opts {
             playlist: false,
             extras: false,
+            cover: true,
             dedupe: true,
             clean: false,
             sponsor: false,
@@ -220,12 +223,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
             ]);
         }
         if o.extras && mode != Mode::Wav {
-            add(&[
-                "--embed-thumbnail",
-                "--embed-metadata",
-                "--convert-thumbnails",
-                "jpg",
-            ]);
+            add(&["--embed-metadata"]);
         }
     } else if mode == Mode::Gif {
         add(&[
@@ -257,11 +255,11 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
                 "--sub-langs",
                 "en.*",
                 "--embed-subs",
-                "--embed-thumbnail",
-                "--convert-thumbnails",
-                "jpg",
             ]);
         }
+    }
+    if o.cover && mode != Mode::Gif && mode != Mode::Wav {
+        add(&["--embed-thumbnail", "--convert-thumbnails", "jpg"]);
     }
     // After `extras`, so its default subtitle flags do not win.
     let subs = sub_args(&o.subs, mode == Mode::Mp4);
@@ -349,6 +347,16 @@ mod tests {
         assert!(has(&c, &["-o", "%(title)s.%(ext)s"]));
         assert!(has(&c, &["--no-playlist"]));
         assert!(has(&c, &["--download-archive", "A.txt"]));
+    }
+    #[test]
+    fn cover_art_flag() {
+        let count = |c: &[String]| c.iter().filter(|x| *x == "--embed-thumbnail").count();
+        let mut g = cfg(Mode::Mp3);
+        assert_eq!(count(&build_cmd("yt", "U", &g, false)), 1);
+        assert_eq!(count(&build_cmd("yt", "U", &cfg(Mode::Mp4), false)), 1);
+        g.opts.extras = true;
+        g.opts.cover = false;
+        assert_eq!(count(&build_cmd("yt", "U", &g, false)), 0);
     }
     #[test]
     fn mp4_quality() {

@@ -198,3 +198,19 @@ document.addEventListener('DOMContentLoaded', function () {
     rise.forEach(function (el) { el.classList.add('in'); });
   }
 });
+
+document.addEventListener('DOMContentLoaded', function () {
+  // Download button. The browser starts the real download; the fill is a short visual cue, not byte progress.
+  var b = document.getElementById('dl');
+  if (!b) return;
+  var f = b.querySelector('.dl-fill'), live = document.getElementById('dl-live');
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function set(p) { f.style.clipPath = 'inset(0 ' + (1 - p) * 100 + '% 0 0)'; }
+  b.addEventListener('click', function (e) {
+    if (b.dataset.state !== 'idle') { e.preventDefault(); return; }
+    b.dataset.state = 'busy'; live.textContent = 'Download starting';
+    [[0, .3], [400, .6], [800, .85], [1300, 1]].forEach(function (s) { setTimeout(function () { set(s[1]); }, calm ? 0 : s[0]); });
+    setTimeout(function () { b.dataset.state = 'done'; live.textContent = 'Download started'; }, calm ? 0 : 1700);
+    setTimeout(function () { f.style.opacity = 0; b.dataset.state = 'idle'; setTimeout(function () { f.style.transition = 'none'; set(0); f.style.opacity = ''; f.offsetWidth; f.style.transition = ''; }, 200); }, calm ? 1800 : 3500);
+  });
+});

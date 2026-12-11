@@ -69,16 +69,29 @@ export component JobRow inherits Rectangle {
                 spacing: Theme.s3; height: 36px;
                 Rectangle {
                     width: 36px; height: 36px;
-                    Squircle { radius: Theme.r2; background: Theme.hover; }
-                    Icon { name: job.icon; tint: Theme.gray; x: 9px; y: 9px; visible: job.state != "done"; }
+                    private property <bool> pic: job.thumb.width > 0;
+                    Squircle { radius: Theme.r2; background: Theme.hover; visible: !pic; }
+                    // Rectangle, not Squircle: the image needs a clip.
+                    if pic: Rectangle {
+                        border-radius: Theme.r2; clip: true;
+                        Image { source: job.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+                    }
+                    Icon { name: job.icon; tint: Theme.gray; x: 9px; y: 9px; visible: job.state != "done" && !pic; }
                     DoneTick { on: job.state == "done"; x: 7px; y: 7px; }
                 }
                 VerticalLayout {
                     alignment: center;
                     Text { text: job.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
-                    Text {
-                        text: job.state == "error" && job.err != "" ? job.err : job.sub;
-                        color: job.state == "error" ? Theme.red-f : Theme.gray; font-size: Theme.fs-small; overflow: elide;
+                    HorizontalLayout {
+                        Text {
+                            text: job.state == "error" && job.err != "" ? job.err : job.sub;
+                            color: job.state == "error" ? Theme.red-f : Theme.gray; font-size: Theme.fs-small; overflow: elide;
+                        }
+                        if job.state != "error" || job.err == "": Text {
+                            text: " · " + job.host;
+                            color: link.has-hover ? Theme.text : Theme.gray; font-size: Theme.fs-small;
+                            link := TouchArea { mouse-cursor: pointer; clicked => { AppState.open-file(job.url); } }
+                        }
                     }
                 }
                 VerticalLayout { alignment: center; Pill {

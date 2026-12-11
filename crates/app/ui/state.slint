@@ -5,6 +5,8 @@ export struct WnItem { fixed: bool, text: string, first: bool }
 export struct JobItem {
     title: string, sub: string, pos: string, pct: float, speed: string, eta: string,
     err: string, icon: string,
+    // link host (clickable, opens url) and the fetched thumbnail; empty image keeps the icon
+    host: string, url: string, thumb: image,
     // queued, running, paused, done, error
     state: string,
     // false for the first tick, so the row grows in (motion 23)
@@ -45,7 +47,7 @@ export global AppState {
     in property <int> n-paused;
     in property <int> n-failed;
     // options
-    in-out property <bool> o-playlist; in-out property <bool> o-extras; in-out property <bool> o-dedupe: true;
+    in-out property <bool> o-playlist; in-out property <bool> o-extras; in-out property <bool> o-cover: true; in-out property <bool> o-dedupe: true;
     in-out property <bool> o-clean; in-out property <bool> o-sponsor; in-out property <bool> o-chapters;
     in-out property <bool> o-lyrics; in-out property <bool> o-normalize; in-out property <bool> o-shutdown;
     in-out property <bool> o-preview;
