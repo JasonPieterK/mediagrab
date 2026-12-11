@@ -1,4 +1,5 @@
 // MediaGrab window: sidebar, screens, toast and share dialog.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Card, Focus } from "components.slint";
 import { Toast } from "rows.slint";
@@ -95,7 +96,8 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     spacing: Theme.s3; padding-left: Theme.s2; height: 28px;
                     Rectangle {
-                        width: 28px; height: 28px; border-radius: 6.5px; background: Theme.acc;
+                        width: 28px; height: 28px;
+                        Squircle { radius: 6.5px; background: Theme.acc; }
                         transform-rotation: lt.has-hover && Theme.spring ? -12deg : 0deg;
                         transform-scale: lt.has-hover && Theme.spring ? 1.1 : 1.0;
                         animate transform-rotation, transform-scale { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
@@ -108,8 +110,8 @@ export component MainWindow inherits Window {
                     height: 4 * 38px;
                     Rectangle {
                         // Motion 3: marker slides to the new item.
-                        y: AppState.page * 38px; height: 36px; border-radius: Theme.r2;
-                        background: Theme.bg; border-width: 1px; border-color: Theme.line;
+                        y: AppState.page * 38px; height: 36px;
+                        Squircle { radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
                         animate y { duration: Theme.dur-soft; easing: Theme.spring-soft; }
                     }
                     for l[n] in labels: NavItem {
@@ -126,8 +128,11 @@ export component MainWindow inherits Window {
                     VerticalLayout { alignment: center; Mascot { } }
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
-                        width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
-                        animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+                        width: 32px; height: 32px;
+                        Squircle {
+                            radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
+                            animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+                        }
                         Icon { name: "sun"; x: 8px; y: 8px; opacity: Theme.is-light ? 0 : 1;
                             rot: Theme.is-light && !Theme.reduce ? -60deg : 0deg;
                             sc: Theme.is-light && !Theme.reduce ? 0.6 : 1.0;
@@ -142,7 +147,7 @@ export component MainWindow inherits Window {
                             animate sc { duration: Theme.d(320ms); easing: Theme.curve; } }
                         Rectangle {
                             visible: tb.has-hover; y: -26px; height: 22px; x: parent.width - self.width; width: tt.preferred-width + 2 * Theme.s2;
-                            border-radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line;
+                            Squircle { radius: Theme.r2; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
                             tt := Text { x: Theme.s2; y: (parent.height - self.height) / 2; text: "Change theme"; color: Theme.text; font-size: Theme.fs-small; }
                         }
                         accessible-role: button;
@@ -253,14 +258,16 @@ export component MainWindow inherits Window {
         Rectangle {
             width: 340px; height: 440px;
             transform-scale: AppState.share-open || !Theme.spring ? 1.0 : 0.88;
-            animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; } background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+            animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; }
+            Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
             // Swallow clicks so only the backdrop closes the dialog.
             TouchArea { }
             VerticalLayout {
                 padding: Theme.s5; spacing: Theme.s3; alignment: center;
                 Text { text: "Phone share"; color: Theme.text; font-size: 18px; font-weight: 700; horizontal-alignment: center; }
                 Text { text: "Scan on the same Wi-Fi. The link works until you close this."; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; horizontal-alignment: center; }
-                Rectangle { height: 220px; background: #ffffff; border-radius: Theme.r2;
+                Rectangle { height: 220px;
+                    Squircle { radius: Theme.r2; background: #ffffff; }
                     Image { source: AppState.qr; image-rendering: pixelated; width: 204px; height: 204px; }
                 }
                 Text { text: AppState.share-url; color: Theme.text; font-size: Theme.fs-small; wrap: word-wrap; horizontal-alignment: center; }

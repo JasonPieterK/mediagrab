@@ -1,4 +1,5 @@
 // v0.3.0 shell parts: drop overlay, command palette, undo toast, skeleton rows, empty state, look settings, job detail.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Icon, Button, Card, OptRow } from "components.slint";
 import { JobItem } from "state.slint";
@@ -11,7 +12,7 @@ export component DropOverlay inherits Rectangle {
     animate opacity { duration: Theme.d(160ms); easing: Theme.curve; }
     Rectangle {
         x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4; height: parent.height - 2 * Theme.s4;
-        border-radius: Theme.r3; border-width: 2px; border-color: Theme.acc; background: Theme.acc.transparentize(0.9);
+        Squircle { radius: Theme.r3; border-width: 2px; border-color: Theme.acc; background: Theme.acc.transparentize(0.9); }
         VerticalLayout {
             alignment: center; spacing: Theme.s3;
             HorizontalLayout { alignment: center; Icon { name: "tray-arrow-down"; size: 40px; tint: Theme.acc-t; } }
@@ -27,7 +28,7 @@ export component Palette inherits Rectangle {
     Rectangle {
         x: (parent.width - self.width) / 2; y: 96px; width: min(480px, parent.width - 2 * Theme.s5);
         height: col.preferred-height;
-        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
         TouchArea { }
         col := VerticalLayout {
             Rectangle {
@@ -58,7 +59,8 @@ export component Palette inherits Rectangle {
             VerticalLayout {
                 padding: Theme.s2;
                 for it[n] in Shell.pal-items: Rectangle {
-                    height: 36px; border-radius: Theme.r2; background: n == Shell.pal-sel || pt.has-hover ? Theme.hover : transparent;
+                    height: 36px;
+                    Squircle { radius: Theme.r2; background: n == Shell.pal-sel || pt.has-hover ? Theme.hover : transparent; }
                     pt := TouchArea { clicked => { Shell.pal-run(it.action); } }
                     Text { x: Theme.s3; text: it.label; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; height: parent.height; }
                 }
@@ -74,7 +76,7 @@ export component UndoToast inherits Rectangle {
     callback undo();
     visible: on || self.opacity > 0.01;
     width: row.preferred-width + Theme.s4; height: 44px;
-    background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+    Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
     opacity: on ? 1 : 0;
     animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }
     row := HorizontalLayout {
@@ -95,7 +97,7 @@ export component SkeletonRows inherits Card {
             animate opacity { duration: Theme.d(700ms); easing: ease-in-out; }
             HorizontalLayout {
                 padding-left: Theme.s4; padding-right: Theme.s4; padding-top: Theme.s2; padding-bottom: Theme.s2; spacing: Theme.s3;
-                Rectangle { width: 128px; height: 72px; border-radius: Theme.r2; background: Theme.line; }
+                Rectangle { width: 128px; height: 72px; Squircle { radius: Theme.r2; background: Theme.line; } }
                 VerticalLayout {
                     alignment: center; spacing: Theme.s2;
                     Rectangle { height: 14px; width: 62%; border-radius: Theme.r1; background: Theme.line; }
@@ -117,10 +119,10 @@ export component EmptyState inherits Rectangle {
         alignment: center; spacing: Theme.s3;
         Rectangle {
             height: 64px;
-            Rectangle { x: (parent.width - 44px) / 2 - 8px; y: 10px; width: 44px; height: 44px; border-radius: Theme.r3; background: Theme.hover; transform-rotation: -8deg; }
+            Rectangle { x: (parent.width - 44px) / 2 - 8px; y: 10px; width: 44px; height: 44px; transform-rotation: -8deg; Squircle { radius: Theme.r3; background: Theme.hover; } }
             Rectangle {
-                x: (parent.width - 48px) / 2; width: 48px; height: 48px; y: 8px; border-radius: Theme.r3;
-                background: Theme.blue-b; border-width: 1px; border-color: Theme.line;
+                x: (parent.width - 48px) / 2; width: 48px; height: 48px; y: 8px;
+                Squircle { radius: Theme.r3; background: Theme.blue-b; border-width: 1px; border-color: Theme.line; }
                 Icon { name: root.icon; size: 22px; tint: Theme.blue-f; x: 13px; y: 13px; }
             }
         }

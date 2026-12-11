@@ -1,4 +1,5 @@
 // Release notes overlay, shown once after an update.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Button, IconButton, Icon, Focus } from "components.slint";
 import { AppState } from "state.slint";
@@ -33,7 +34,7 @@ export component WhatsNew inherits Rectangle {
       }
     card := Rectangle {
         width: min(620px, root.width - 2 * Theme.s5); height: min(lay.preferred-height, root.height - 160px);
-        background: Theme.bg; border-radius: Theme.r3 + 2px; border-width: 1px; border-color: Theme.line;
+        Squircle { radius: Theme.r3 + 2px; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
         accessible-role: groupbox;
         accessible-label: "Release notes";
         // Swallow clicks so only the backdrop closes the dialog.
@@ -72,8 +73,7 @@ export component WhatsNew inherits Rectangle {
                         width: 64px;
                         if item.first: Rectangle {
                             x: 0; y: 0; height: 22px; width: chip.preferred-width;
-                            border-radius: Theme.r1;
-                            background: item.fixed ? Theme.teal-b : Theme.blue-b;
+                            Squircle { radius: Theme.r1; background: item.fixed ? Theme.teal-b : Theme.blue-b; }
                             chip := HorizontalLayout {
                                 padding-left: Theme.s2; padding-right: Theme.s2; spacing: 4px; alignment: center;
                                 Icon { name: item.fixed ? "check-circle" : "star"; size: 12px; y: (parent.height - self.height) / 2;

@@ -1,0 +1,44 @@
+// Continuous-curvature ("squircle") rounded box, drawn as a Path. Figma corner smoothing 60%.
+// Put it as the first child of a plain Rectangle; it fills the parent when no size is given.
+// Radius stays fixed in px. It is clamped to half the smaller side; pills fall back to a circular cap.
+export component Squircle inherits Path {
+    in property <length> radius: 0px;
+    in property <brush> background: transparent;
+    in property <color> border-color: transparent;
+    in property <length> border-width: 0px;
+    // Stroke is centred on the path, so inset by half of it to match Rectangle borders.
+    private property <float> bw: root.border-width / 1px;
+    private property <float> iw: max(0, root.width / 1px - bw);
+    private property <float> ih: max(0, root.height / 1px - bw);
+    private property <float> m: min(iw, ih);
+    private property <float> r: min(root.radius / 1px, m / 2);
+    // Smoothing shrinks when the corner cannot fit; zero means a plain circle.
+    private property <float> s: r <= 0 ? 0 : max(0, min(0.6, m / (2 * r) - 1));
+    private property <float> p: (1 + s) * r;
+    private property <float> beta: 90 * (1 - s);
+    private property <float> alpha: 45 * s;
+    private property <float> circ: Math.sin(beta / 2 * 1deg) * r * 1.41421356;
+    private property <float> cc: r * Math.tan(beta / 4 * 1deg) * Math.cos(alpha * 1deg);
+    private property <float> dd: cc * Math.tan(alpha * 1deg);
+    private property <float> bb: (p - circ - cc - dd) / 3;
+    private property <float> aa: 2 * bb;
+
+    // Rotate a relative point by k quarter turns.
+    pure function pt(x: float, y: float, k: int) -> string {
+        k == 0 ? x + " " + y : k == 1 ? -y + " " + x : k == 2 ? -x + " " + -y : y + " " + -x
+    }
+    pure function corner(k: int) -> string {
+        "c " + pt(aa, 0, k) + " " + pt(aa + bb, 0, k) + " " + pt(aa + bb + cc, dd, k)
+        + " a " + r + " " + r + " 0 0 1 " + pt(circ, circ, k)
+        + " c " + pt(dd, cc, k) + " " + pt(dd, bb + cc, k) + " " + pt(dd, aa + bb + cc, k)
+    }
+    fill: root.background;
+    stroke: root.border-color;
+    stroke-width: root.border-width;
+    commands: iw <= 0 || ih <= 0 ? "" :
+        "M " + (bw / 2 + p) + " " + bw / 2
+        + " h " + (iw - 2 * p) + " " + corner(0)
+        + " v " + (ih - 2 * p) + " " + corner(1)
+        + " h " + -(iw - 2 * p) + " " + corner(2)
+        + " v " + -(ih - 2 * p) + " " + corner(3) + " z";
+}

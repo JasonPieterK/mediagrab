@@ -1,4 +1,5 @@
 // Progress bar, job row, toast and the animated done check.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Pill } from "components.slint";
 import { JobItem, AppState } from "state.slint";
@@ -67,7 +68,8 @@ export component JobRow inherits Rectangle {
             HorizontalLayout {
                 spacing: Theme.s3; height: 36px;
                 Rectangle {
-                    width: 36px; height: 36px; border-radius: Theme.r2; background: Theme.hover;
+                    width: 36px; height: 36px;
+                    Squircle { radius: Theme.r2; background: Theme.hover; }
                     Icon { name: job.icon; tint: Theme.gray; x: 9px; y: 9px; visible: job.state != "done"; }
                     DoneTick { on: job.state == "done"; x: 7px; y: 7px; }
                 }
@@ -111,7 +113,7 @@ export component Toast inherits Rectangle {
     in property <length> max-w: 100000px;
     width: min(row.preferred-width + 2 * Theme.s4, max(0px, root.max-w));
     height: 44px;
-    background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+    Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
     opacity: on ? 1 : 0;
     transform-scale: on || !Theme.spring ? 1.0 : 0.9;
     animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }

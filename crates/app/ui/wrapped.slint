@@ -1,4 +1,5 @@
 // "Your year" card dialog. The card is a fixed size so it can be saved as an image.
+import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Button } from "components.slint";
 import { WrappedState } from "funstate.slint";
@@ -21,15 +22,16 @@ export component WrappedDialog inherits Rectangle {
         TouchArea { }
         Rectangle {
             y: 0; height: WrappedState.card-h;
-            background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+            Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
             accessible-role: groupbox;
             accessible-label: "Your " + WrappedState.year + " on MediaGrab";
-            Rectangle { x: 0; y: 0; height: 4px; background: Theme.acc; }
+            Rectangle { x: Theme.r3; y: 0; width: parent.width - 2 * Theme.r3; height: 4px; background: Theme.acc; }
             Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: Theme.fs-small; font-weight: 600; }
             Text { x: Theme.s5; y: Theme.s5 + 18px; text: "Your " + WrappedState.year; color: Theme.text; font-size: 28px; font-weight: 700; }
             for s[n] in WrappedState.stats: Rectangle {
                 x: Theme.s5 + mod(n, 3) * (160px + Theme.s4); y: 96px + floor(n / 3) * (88px + Theme.s3);
-                width: 160px; height: 88px; border-radius: Theme.r2; background: Theme.hover;
+                width: 160px; height: 88px;
+                Squircle { radius: Theme.r2; background: Theme.hover; }
                 VerticalLayout {
                     padding: Theme.s3; spacing: Theme.s1; alignment: center;
                     Text { text: s.label; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
