@@ -141,26 +141,46 @@ pub fn latest() -> Result<Release, String> {
 pub fn download(r: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String> {
     let want = get_text(&r.sha_url)?;
     let want = want.split_whitespace().next().unwrap_or("").to_lowercase();
-    let mut res = agent(Duration::from_secs(30 * 60))
-        .get(&r.exe_url)
-        .header("User-Agent", UA)
-        .call()
-        .map_err(err_text)?;
-    let total = res.body().content_length().unwrap_or(0);
-    let mut rd = res.body_mut().with_config().limit(500 * 1024 * 1024).reader();
     let (mut buf, mut chunk, mut hash) = (Vec::new(), [0u8; 64 * 1024], Sha256::new());
-    let mut last = 0;
+    let (mut total, mut last, mut tries) = (0u64, 0, 0);
+    // A slow CDN link can stall or drop. Resume with a Range request, up to 8 times in a row.
     loop {
-        let n = rd.read(&mut chunk).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
+        let mut req = agent(Duration::from_secs(30 * 60)).get(&r.exe_url).header("User-Agent", UA);
+        if !buf.is_empty() {
+            req = req.header("Range", format!("bytes={}-", buf.len()));
         }
-        hash.update(&chunk[..n]);
-        buf.extend_from_slice(&chunk[..n]);
-        let pct = (buf.len() as u64 * 100).checked_div(total).unwrap_or(0) as u32;
-        if pct != last {
-            last = pct;
-            progress(pct);
+        let step = (|| -> Result<bool, String> {
+            let mut res = req.call().map_err(err_text)?;
+            if !buf.is_empty() && res.status() != 206 {
+                return Err("Server cannot resume the download.".into());
+            }
+            if total == 0 {
+                total = res.body().content_length().unwrap_or(0);
+            }
+            let mut rd = res.body_mut().with_config().limit(500 * 1024 * 1024).reader();
+            loop {
+                let n = rd.read(&mut chunk).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    return Ok(true);
+                }
+                tries = 0;
+                hash.update(&chunk[..n]);
+                buf.extend_from_slice(&chunk[..n]);
+                let pct = (buf.len() as u64 * 100).checked_div(total).unwrap_or(0) as u32;
+                if pct != last {
+                    last = pct;
+                    progress(pct);
+                }
+            }
+        })();
+        match step {
+            Ok(_) if total == 0 || buf.len() as u64 >= total => break,
+            Ok(_) | Err(_) if tries < 8 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            Ok(_) => return Err("Download ended early. Try again.".into()),
+            Err(e) => return Err(e),
         }
     }
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
