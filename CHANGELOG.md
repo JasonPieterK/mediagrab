@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 - 2026-12-11
+### Fixed
+- Uninstall removes everything MediaGrab added: its folder, update downloads and temp files. Your settings and history go too, unless you uncheck the box.
+
 ## 0.2.3 - 2026-12-11
 ### New
 - The update banner shows a progress bar while the update downloads.

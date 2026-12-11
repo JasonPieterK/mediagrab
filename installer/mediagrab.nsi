@@ -158,10 +158,11 @@ Function un.DataPage
   !insertmacro MUI_HEADER_TEXT "Your data" "Choose whether to keep your settings and history."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 24u "Your settings and history are in %APPDATA%\yt_grab. They stay by default."
+  ${NSD_CreateLabel} 0 0 100% 24u "Your settings and history are in %APPDATA%\yt_grab. The box below removes them, so nothing stays on this PC."
   Pop $0
-  ${NSD_CreateCheckbox} 0 30u 100% 12u "Also delete my settings and history"
+  ${NSD_CreateCheckbox} 0 30u 100% 12u "Also delete my settings and history (recommended)"
   Pop $DelDataBox
+  ${NSD_Check} $DelDataBox
   nsDialogs::Show
 FunctionEnd
 Function un.DataPageLeave
@@ -181,6 +182,12 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
   RMDir /REBOOTOK "$INSTDIR\licenses"
   Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
+  ; Own folder only: remove files the app added later (yt-dlp updates, temp copies).
+  StrLen $0 "\${APPNAME}"
+  StrCpy $1 "$INSTDIR" "" -$0
+  ${If} $1 == "\${APPNAME}"
+    RMDir /r /REBOOTOK "$INSTDIR"
+  ${EndIf}
   RMDir /REBOOTOK "$INSTDIR"
   Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
@@ -191,4 +198,15 @@ Section "Uninstall"
   ${If} $DelData == ${BST_CHECKED}
     RMDir /r "$APPDATA\yt_grab"
   ${EndIf}
+  ; Temp leftovers: downloaded updates and phone-share folders.
+  Delete "$TEMP\MediaGrab-Setup*.exe"
+  FindFirst $2 $3 "$TEMP\mg_*"
+  un.tmp_loop:
+    StrCmp $3 "" un.tmp_done
+    RMDir /r "$TEMP\$3"
+    Delete "$TEMP\$3"
+    FindNext $2 $3
+    Goto un.tmp_loop
+  un.tmp_done:
+  FindClose $2
 SectionEnd
