@@ -35,8 +35,6 @@ export component Squircle inherits Path {
     fill: root.background;
     stroke: root.border-color;
     stroke-width: root.border-width;
-    viewbox-width: root.width / 1px;
-    viewbox-height: root.height / 1px;
     commands: iw <= 0 || ih <= 0 ? "" :
         "M " + (bw / 2 + p) + " " + bw / 2
         + " h " + (iw - 2 * p) + " " + corner(0)
