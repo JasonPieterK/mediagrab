@@ -150,7 +150,7 @@ pub fn parse_lenient(text: &str) -> Option<Data> {
     field_or(&mut m, "seen_version", &mut d.seen_version);
     field_or(&mut m, "whats_new_off", &mut d.whats_new_off);
     if let Some(Value::Array(a)) = m.remove("history") {
-        d.history = a.into_iter().filter_map(|e| lenient_entry(e)).collect();
+        d.history = a.into_iter().filter_map(lenient_entry).collect();
     }
     if let Some(v) = m.remove("opts") {
         d.opts = lenient_obj(v);
