@@ -150,15 +150,15 @@ export component Chip inherits Rectangle {
     height: 32px;
     transform-scale: ta.pressed ? Theme.pop : 1.0;
     animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
-    Squircle {
-        radius: 16px; border-width: 1px;
+    Rectangle {
+        border-radius: self.height / 2; border-width: 1px;
         border-color: selected ? transparent : Theme.line;
         background: (!selected && ta.has-hover) ? Theme.hover : transparent;
         animate background { duration: Theme.t(160ms); easing: Theme.curve; }
         animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
     }
-    Squircle {
-        x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; radius: 16px;
+    Rectangle {
+        border-radius: self.height / 2;
         background: Theme.blue-b;
         opacity: selected ? 1 : 0;
         transform-scale: selected || Theme.reduce ? 1.0 : 0.7;
