@@ -15,7 +15,7 @@ export component WhatsNew inherits Rectangle {
     }
     visible: self.opacity > 0;
     opacity: AppState.wn-open ? 1 : 0;
-    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
     background: #00000080;
     TouchArea { clicked => { root.close(); } }
     changed visible => { if self.visible { tab-i = -1; fs.focus(); } }
@@ -71,24 +71,30 @@ export component WhatsNew inherits Rectangle {
                     Rectangle {
                         width: 64px;
                         if item.first: Rectangle {
-                            x: 0; y: 0; height: 22px; width: chip.preferred-width + 2 * Theme.s2;
+                            x: 0; y: 0; height: 22px; width: chip.preferred-width;
                             border-radius: Theme.r1;
-                            background: item.fixed ? Theme.amber-b : Theme.blue-b;
-                            chip := Text {
-                                text: item.fixed ? "Fixed" : "New"; font-size: Theme.fs-small; font-weight: 600;
-                                color: item.fixed ? Theme.amber-f : Theme.acc-t;
+                            background: item.fixed ? Theme.teal-b : Theme.blue-b;
+                            chip := HorizontalLayout {
+                                padding-left: Theme.s2; padding-right: Theme.s2; spacing: 4px; alignment: center;
+                                Icon { name: item.fixed ? "check-circle" : "star"; size: 12px; y: (parent.height - self.height) / 2;
+                                       tint: item.fixed ? Theme.teal-f : Theme.acc-t; }
+                                Text {
+                                    text: item.fixed ? "Fixed" : "New"; font-size: Theme.fs-small; font-weight: 600;
+                                    color: item.fixed ? Theme.teal-f : Theme.acc-t; vertical-alignment: center;
+                                }
                             }
                         }
                     }
                     // Dot per row; the line links it to the next row's dot.
                     Rectangle {
-                        width: 10px;
+                        width: 16px;
                         if i < AppState.wn-items.length - 1: Rectangle {
-                            x: 4px; y: 11px; width: 2px; height: parent.height - 11px; background: Theme.line;
+                            x: 7px; y: 15px; width: 2px; height: parent.height - 15px; background: Theme.line;
                         }
                         Rectangle {
-                            x: 1px; y: 7px; width: 8px; height: 8px; border-radius: 4px;
-                            background: item.fixed ? Theme.amber-f : Theme.acc;
+                            x: 1px; y: 1px; width: 14px; height: 14px; border-radius: 7px;
+                            background: item.fixed ? Theme.teal-f : Theme.acc;
+                            Icon { name: item.fixed ? "check" : "plus"; tint: Theme.on-acc; size: 9px; x: 2.5px; y: 2.5px; }
                         }
                     }
                     Text {

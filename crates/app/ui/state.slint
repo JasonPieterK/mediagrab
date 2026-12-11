@@ -12,8 +12,11 @@ export struct JobItem {
     removing: bool,
     // first saved file, set when done
     path: string,
+    // fastest of two or more running jobs (race view crown)
+    fast: bool,
 }
-export struct HistItem { title: string, fmt: string, date: string, size: string, path: string }
+export struct HistItem { title: string, fmt: string, date: string, size: string, path: string, idx: int }
+export struct BadgeItem { id: string, name: string, desc: string, got: bool }
 export struct PresetItem { name: string, desc: string }
 export struct ResultItem { id: string, title: string, sub: string, dur: string, views: string, thumb: image }
 
@@ -62,6 +65,7 @@ export global AppState {
     // app update: version text, newer version ("" = none), banner message
     in property <string> version;
     in-out property <bool> o-auto-update: true;
+    in-out property <bool> o-close-tray: false;
     in property <string> upd-version;
     in property <string> upd-msg;
     in property <bool> upd-busy;
@@ -74,6 +78,10 @@ export global AppState {
     in property <string> wn-version;
     in property <string> wn-date;
     in-out property <bool> wn-off: false;
+    // fun: queue-finished counter (confetti, mascot hop), badges, settings
+    in-out property <int> done-tick; in-out property <[BadgeItem]> badges;
+    in-out property <bool> o-celebrate: true; in-out property <bool> o-ui-sounds: false;
+    callback click-sound();
     // toast
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;

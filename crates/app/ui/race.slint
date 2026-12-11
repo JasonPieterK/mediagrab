@@ -1,0 +1,46 @@
+// Queue race view: one lane per active job, a runner moves along the track by progress.
+import { Theme } from "theme.slint";
+import { Icon, Card } from "components.slint";
+import { JobItem, AppState } from "state.slint";
+
+component Lane inherits Rectangle {
+    in property <JobItem> job;
+    private property <bool> live: job.state == "running" || job.state == "paused";
+    private property <color> tone: job.state == "paused" ? Theme.muted : Theme.acc-t;
+    height: live ? 48px : 0px;
+    clip: true;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+        Text { text: job.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center; overflow: elide; width: 190px; }
+        track := Rectangle {
+            horizontal-stretch: 1;
+            Rectangle { y: (parent.height - 4px) / 2; height: 4px; border-radius: 2px; background: Theme.line; }
+            Rectangle {
+                y: (parent.height - 4px) / 2; height: 4px; border-radius: 2px; background: Theme.acc;
+                width: runner.x + runner.width / 2;
+            }
+            // Finish flag at the end of the lane
+            Icon { x: parent.width - self.width; y: (parent.height - self.height) / 2; name: "check-circle"; size: 14px; tint: Theme.muted; }
+            runner := Rectangle {
+                width: 24px; height: 24px; y: (parent.height - self.height) / 2;
+                x: (parent.width - self.width - 16px) * Math.max(0, Math.min(1, job.pct / 100));
+                animate x { duration: Theme.d(520ms); easing: Theme.curve; }
+                Rectangle { border-radius: 12px; background: Theme.blue-b; }
+                Icon { x: 4px; y: 4px; name: "download-simple"; size: 16px; tint: root.tone; rot: -90deg; }
+            }
+        }
+        HorizontalLayout {
+            width: 120px; spacing: Theme.s1; alignment: end;
+            VerticalLayout { alignment: center; Icon { name: "trophy"; size: 14px; tint: Theme.acc-t; visible: job.fast; accessible-role: image; accessible-label: "Fastest"; } }
+            Text { text: job.state == "paused" ? "Paused" : job.speed; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-alignment: right; }
+        }
+    }
+}
+
+export component RaceView inherits Card {
+    VerticalLayout {
+        if AppState.n-running + AppState.n-paused == 0: Rectangle { height: 72px; Text { text: "No running downloads. Start one to see the race."; color: Theme.muted; font-size: Theme.fs; } }
+        for j in AppState.jobs: Lane { job: j; }
+    }
+}

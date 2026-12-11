@@ -4,7 +4,6 @@ use mediagrab_core::cmd::{is_playlist, Config, Mode};
 use mediagrab_core::job::{Job, Snapshot};
 use mediagrab_core::{store, system, ytdlp};
 use slint::{ComponentHandle, Model, VecModel};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
@@ -47,6 +46,7 @@ pub struct App {
     pub last_clip: String,
     pub share: Option<mediagrab_core::share::ShareServer>,
     pub toast_timer: slint::Timer,
+    pub eng: crate::engine::Eng,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -94,6 +94,7 @@ impl App {
             gone: None,
         });
         self.model.push(JobItem::default());
+        crate::engine::queued(self, url);
         true
     }
 
@@ -104,6 +105,7 @@ impl App {
         } else {
             o.dest.clone()
         };
+        let dest = self.eng.dest.get(&e.url).cloned().unwrap_or(dest);
         Config {
             opts: o.clone(),
             mode: e.mode,
@@ -112,7 +114,7 @@ impl App {
             archive: store::archive_path(&self.dir, e.mode.as_str())
                 .display()
                 .to_string(),
-            items: HashMap::new(),
+            items: self.eng.items.clone(),
         }
     }
 
@@ -120,7 +122,7 @@ impl App {
         let Some(exe) = self.exe.clone() else { return };
         let cfg = self.config(&self.entries[i]);
         let e = &mut self.entries[i];
-        let mut job = Job::new(&exe, &e.url, &cfg, false);
+        let mut job = Job::new(&exe, &e.url, &cfg, crate::library_ui::take_force(&e.url));
         if job.start().is_err() {
             e.st = St::Error;
             e.snap.err = "Could not start yt-dlp.".into();
@@ -178,7 +180,10 @@ impl App {
             let cap = self.data.opts.parallel.max(1) as usize;
             let busy = self.entries.iter().filter(|e| e.st == St::Running).count();
             let next: Vec<usize> = (0..self.entries.len())
-                .filter(|&i| self.entries[i].st == St::Queued)
+                .filter(|&i| {
+                    self.entries[i].st == St::Queued
+                        && !self.eng.resolving.contains(&self.entries[i].url)
+                })
                 .take(cap.saturating_sub(busy))
                 .collect();
             for i in next {
@@ -190,6 +195,11 @@ impl App {
                 .any(|e| matches!(e.st, St::Queued | St::Running))
             {
                 self.running = false;
+                let ok = |e: &Entry| e.st == St::Done;
+                if self.entries.iter().any(ok) && self.entries.iter().all(|e| ok(e) || e.st == St::Cancelled) {
+                    let st = ui.global::<AppState>();
+                    st.set_done_tick(st.get_done_tick() + 1);
+                }
                 if self.data.opts.shutdown && std::mem::take(&mut self.done_ok) {
                     system::schedule_shutdown(60);
                     crate::toast(
@@ -199,6 +209,7 @@ impl App {
                 }
             }
         }
+        crate::engine::tick(self);
         self.sync(&ui);
     }
 
@@ -211,6 +222,7 @@ impl App {
         self.done_ok |= e.st == St::Done;
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
+        let mut badges = vec![];
         // A playlist with one private video fails, but its other files are saved.
         if !snap.files.is_empty() {
             store::record(
@@ -220,6 +232,17 @@ impl App {
                 mode.as_str(),
                 playlists,
             );
+            if ok && !snap.skipped {
+                badges = mediagrab_core::badges::award(&mut self.data, store::local_hour());
+                if !badges.is_empty() {
+                    let _ = store::save(&self.dir, &self.data);
+                }
+            }
+            if mode == Mode::Mp4 && self.data.opts.subs.burn && !self.data.opts.subs.lang.is_empty()
+            {
+                let paths = snap.files.iter().map(|f| f.path.clone()).collect();
+                crate::engine::burn(self.exe.clone(), paths);
+            }
             if self.data.opts.lyrics && mode.is_audio() {
                 let files = snap.files.clone();
                 std::thread::spawn(move || {
@@ -231,11 +254,15 @@ impl App {
                     }
                 });
             }
+            if self.data.opts.edit_tags && mode.is_audio() {
+                crate::library_ui::queue_tags(self, ui, &snap.files);
+            }
             crate::refresh_history(ui, self);
         }
         system::play_chime(&self.data.chime, ok);
         let msg = if ok {
-            format!("Done: {}", snap.title)
+            let b = if badges.is_empty() { String::new() } else { format!(". Badge: {}", badges.join(", ")) };
+            format!("Done: {}{b}", snap.title)
         } else {
             format!("Failed: {}", snap.title)
         };
@@ -248,6 +275,12 @@ impl App {
 
     fn item(&self, e: &Entry) -> JobItem {
         let s = &e.snap;
+        let bps = |e: &Entry| match e.st {
+            St::Running if !e.snap.paused => e.snap.speeds.back().copied().unwrap_or(0.0),
+            _ => 0.0,
+        };
+        let live = self.entries.iter().filter(|e| bps(e) > 0.0).count();
+        let top = self.entries.iter().map(bps).fold(0.0, f64::max);
         let (state, pct) = match e.st {
             St::Queued => ("queued", 0.0),
             St::Running => (if s.paused { "paused" } else { "running" }, s.pct),
@@ -280,6 +313,7 @@ impl App {
             state: state.into(),
             opened: e.seen,
             removing: e.gone.is_some(),
+            fast: live > 1 && bps(e) >= top,
             path: match e.st {
                 St::Done => s
                     .files
@@ -308,6 +342,7 @@ impl App {
         st.set_n_paused(n(&|e| e.st == St::Running && e.snap.paused));
         st.set_n_failed(n(&|e| e.st == St::Error));
         st.set_running(self.running);
+        crate::shell::detail(self, ui);
     }
 
     fn remove(&mut self, i: usize) {

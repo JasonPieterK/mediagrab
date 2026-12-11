@@ -38,6 +38,7 @@ pub struct Entry {
     pub fmt: String,
     pub date: String,
     pub size: u64,
+    pub channel: String,
 }
 
 /// A finished file from a job.
@@ -46,6 +47,20 @@ pub struct FileRec {
     pub url: String,
     pub path: String,
     pub title: String,
+    #[serde(default)]
+    pub channel: String,
+}
+
+/// Window size, position and last page. `set` is false until the first save.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Win {
+    pub set: bool,
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    pub page: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -59,10 +74,21 @@ pub struct Data {
     pub badges: Vec<String>,
     pub opts: Opts,
     pub stats: Stats,
+    pub sched: crate::sched::Schedule,
+    /// Jobs that were queued or running when the app closed.
+    pub pending: Vec<crate::engine::Pending>,
+    pub chan_presets: Vec<crate::engine::ChanPreset>,
     /// Last version that showed "What's new". Empty = never.
     pub seen_version: String,
     /// User turned off the release notes dialog.
     pub whats_new_off: bool,
+    /// Accent swatch, 0 = theme default.
+    pub accent: u32,
+    /// Text size in percent, 0 = 100.
+    pub text_pct: u32,
+    pub win: Win,
+    /// Queue shows lanes with runners instead of rows.
+    pub race_view: bool,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -79,8 +105,15 @@ impl Default for Data {
             badges: vec![],
             opts: Opts::default(),
             stats: Stats::default(),
+            sched: Default::default(),
+            pending: vec![],
+            chan_presets: vec![],
             seen_version: String::new(),
             whats_new_off: false,
+            accent: 0,
+            text_pct: 0,
+            win: Win::default(),
+            race_view: false,
             extra: Map::new(),
         }
     }
@@ -218,27 +251,51 @@ pub fn day_string(days: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Local day number. Same scale as UTC days, so `day_string` works.
 #[cfg(windows)]
-pub fn today() -> i64 {
-    #[repr(C)]
-    #[derive(Default)]
-    struct SystemTime {
-        y: u16,
-        m: u16,
-        dow: u16,
-        d: u16,
-        h: u16,
-        mi: u16,
-        s: u16,
-        ms: u16,
-    }
+#[repr(C)]
+#[derive(Default)]
+struct SystemTime {
+    y: u16,
+    m: u16,
+    dow: u16,
+    d: u16,
+    h: u16,
+    mi: u16,
+    s: u16,
+    ms: u16,
+}
+
+#[cfg(windows)]
+fn local_time() -> SystemTime {
     extern "system" {
         fn GetLocalTime(t: *mut SystemTime);
     }
     let mut t = SystemTime::default();
     // SAFETY: t is a valid SYSTEMTIME. The call only writes to it.
     unsafe { GetLocalTime(&mut t) };
+    t
+}
+
+/// Local hour 0 to 23.
+#[cfg(windows)]
+pub fn local_hour() -> u8 {
+    local_time().h as u8
+}
+
+/// UTC hour. No time zone data without extra crates.
+#[cfg(not(windows))]
+pub fn local_hour() -> u8 {
+    (SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+        / 3600
+        % 24) as u8
+}
+
+/// Local day number. Same scale as UTC days, so `day_string` works.
+#[cfg(windows)]
+pub fn today() -> i64 {
+    let t = local_time();
     // Days from civil date.
     let (y, m, d) = (
         i64::from(t.y) - i64::from(t.m <= 2),
@@ -283,6 +340,7 @@ pub fn record_on(
             fmt: mode.to_uppercase(),
             date: now.clone(),
             size,
+            channel: f.channel.clone(),
         });
     }
     st.playlists += playlists;
@@ -324,6 +382,7 @@ mod tests {
                 url: "u".into(),
                 path: format!("p{i}"),
                 title: format!("t{i}"),
+                ..Default::default()
             })
             .collect()
     }

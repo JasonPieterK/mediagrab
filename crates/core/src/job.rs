@@ -66,11 +66,14 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
         };
     } else if line.starts_with("F|") {
         let (_, url, path, title) = (next(), next(), next(), next());
+        // The channel trails the title after a tab. Older lines have none.
+        let (title, channel) = title.rsplit_once('\t').unwrap_or((title, ""));
         if !s.files.iter().any(|f| f.path == path) {
             s.files.push(FileRec {
                 url: url.into(),
                 path: path.into(),
                 title: title.into(),
+                channel: channel.into(),
             });
         }
     } else if line.starts_with("P|") {
@@ -388,6 +391,9 @@ mod tests {
         parse_line(&mut s, "F|http://p|/a/b.mp3|Title");
         assert_eq!(s.files.len(), 1);
         assert_eq!(s.files[0].path, "/a/b.mp3");
+        assert_eq!(s.files[0].channel, "");
+        parse_line(&mut s, "F|http://p|/a/c.mp3|A | B\tChan");
+        assert_eq!((s.files[1].title.as_str(), s.files[1].channel.as_str()), ("A | B", "Chan"));
     }
     #[test]
     fn p_line() {

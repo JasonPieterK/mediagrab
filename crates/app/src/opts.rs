@@ -1,15 +1,15 @@
 //! Map between UI properties, `data.json` options and presets.
 use crate::app::App;
-use crate::{AppState, MainWindow, PresetItem, Theme};
+use crate::{AppState, LibState, MainWindow, PresetItem, Theme};
 use mediagrab_core::cmd::Opts;
 use mediagrab_core::{share, store};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Image, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
-const THEMES: [&str; 5] = ["dark", "light", "mocha", "ocean", "matcha"];
+const THEMES: [&str; 7] = ["dark", "light", "mocha", "ocean", "matcha", "snow", "sakura"];
 const LIMITS: [&str; 3] = ["", "2M", "5M"];
 const COOKIES: [&str; 4] = ["", "chrome", "edge", "firefox"];
-const SORTS: [&str; 3] = ["", "channel", "format"];
+const SORTS: [&str; 4] = ["", "channel", "format", "month"];
 const NAMING: [&str; 9] = [
     "youtube",
     "song",
@@ -21,7 +21,7 @@ const NAMING: [&str; 9] = [
     "title_id",
     "safe",
 ];
-const CHIMES: [&str; 4] = ["soft", "arcade", "bell", "silent"];
+const CHIMES: [&str; 6] = ["soft", "arcade", "bell", "silent", "retro", "wood"];
 const MODES: [&str; 7] = ["mp3", "mp4", "flac", "m4a", "wav", "opus", "gif"];
 const MP3_Q: [&str; 3] = ["0", "192K", "128K"];
 const MP4_Q: [&str; 5] = ["", "1080", "720", "480", "360"];
@@ -52,7 +52,7 @@ fn quality_idx(mode: &str, q: &str) -> i32 {
 
 pub fn set_theme(ui: &MainWindow, i: i32) {
     let t = ui.global::<Theme>();
-    let i = i.clamp(0, 4);
+    let i = i.clamp(0, THEMES.len() as i32 - 1);
     let b = t.get_blend();
     if i == t.get_idx() {
         return;
@@ -86,6 +86,11 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
     st.set_o_preview(o.preview);
     st.set_o_trim(o.trim.as_str().into());
     st.set_o_shutdown(o.shutdown);
+    let lib = ui.global::<LibState>();
+    lib.set_o_template(o.template.as_str().into());
+    lib.set_o_edit_tags(o.edit_tags);
+    crate::library_ui::template_preview(ui);
+    crate::engine::apply_subs(ui, &o.subs);
     st.set_o_dest(
         if o.dest.is_empty() {
             store::downloads_dir().display().to_string()
@@ -106,11 +111,19 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     );
+    st.set_o_celebrate(d.extra.get("celebrate").and_then(Value::as_bool).unwrap_or(true));
+    st.set_o_ui_sounds(d.extra.get("ui_sounds").and_then(Value::as_bool).unwrap_or(false));
     st.set_o_auto_update(
         d.extra
             .get("auto_update")
             .and_then(Value::as_bool)
             .unwrap_or(true),
+    );
+    st.set_o_close_tray(
+        d.extra
+            .get("close_to_tray")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     );
     let t = ui.global::<Theme>();
     t.set_idx(idx(&THEMES, &d.theme));
@@ -121,6 +134,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     );
+    t.set_fun(d.extra.get("fun_animations").and_then(Value::as_bool).unwrap_or(true));
     show_presets_data(ui, d);
 }
 
@@ -138,7 +152,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         chapters: st.get_o_chapters(),
         lyrics: st.get_o_lyrics(),
         normalize: st.get_o_normalize(),
-        sort: SORTS[st.get_o_sort().clamp(0, 2) as usize].into(),
+        sort: SORTS[st.get_o_sort().clamp(0, 3) as usize].into(),
         cookies: COOKIES[st.get_o_cookies().clamp(0, 3) as usize].into(),
         dest: if dest == store::downloads_dir().display().to_string() {
             String::new()
@@ -151,16 +165,24 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         preview: st.get_o_preview(),
         trim: st.get_o_trim().to_string(),
         shutdown: st.get_o_shutdown(),
+        template: ui.global::<LibState>().get_o_template().trim().to_string(),
+        edit_tags: ui.global::<LibState>().get_o_edit_tags(),
+        subs: crate::engine::collect_subs(ui),
     };
-    d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
+    d.chime = CHIMES[st.get_o_chime().clamp(0, 5) as usize].into();
     let t = ui.global::<Theme>();
-    d.theme = THEMES[t.get_idx().clamp(0, 4) as usize].into();
+    d.theme = THEMES[t.get_idx().clamp(0, THEMES.len() as i32 - 1) as usize].into();
     d.extra
         .insert("reduce_motion".into(), t.get_reduce().into());
+    d.extra.insert("fun_animations".into(), t.get_fun().into());
     d.extra
         .insert("clip_watch".into(), st.get_clip_watch().into());
     d.extra
+        .insert("close_to_tray".into(), st.get_o_close_tray().into());
+    d.extra
         .insert("auto_update".into(), st.get_o_auto_update().into());
+    d.extra.insert("celebrate".into(), st.get_o_celebrate().into());
+    d.extra.insert("ui_sounds".into(), st.get_o_ui_sounds().into());
 }
 
 fn show_presets_data(ui: &MainWindow, d: &store::Data) {

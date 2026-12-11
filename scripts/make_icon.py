@@ -39,7 +39,7 @@ if __name__ == "__main__":
     big.resize((256, 256), Image.LANCZOS).save("assets/icon.png")
     # White glyph only; the app draws the accent tile behind it.
     # Window icon per theme; hex values are the `acc` colors in crates/app/ui/theme.slint.
-    for name, hx in [("dark", "2383e2"), ("light", "2383e2"), ("mocha", "d9730d"), ("ocean", "079de3"), ("matcha", "73a15c")]:
+    for name, hx in [("dark", "2383e2"), ("light", "2383e2"), ("mocha", "d9730d"), ("ocean", "079de3"), ("matcha", "73a15c"), ("snow", "3b8fd6"), ("sakura", "d96b8e")]:
         rgb = tuple(int(hx[i:i + 2], 16) for i in (0, 2, 4))
         render(fill=rgb + (255,)).resize((64, 64), Image.LANCZOS).save(f"assets/logo/icon-{name}.png")
     render(bg=False).resize((256, 256), Image.LANCZOS).save("assets/logo/glyph.png")

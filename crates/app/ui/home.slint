@@ -1,9 +1,11 @@
 // Home screen: link box, format, quality and the queue.
 import { Theme } from "theme.slint";
-import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus } from "components.slint";
+import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus, Hop } from "components.slint";
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { SkeletonRows, EmptyState } from "overlays.slint";
+import { FunState } from "funstate.slint";
 
 export component HomeScreen inherits Screen {
     private property <[string]> mp3-q: ["Best", "192k", "128k"];
@@ -15,9 +17,11 @@ export component HomeScreen inherits Screen {
     init => { inp.focus(); }
 
     Reveal { on: root.on; i: 0;
-        Head {
-            title: "Download"; lead: "Paste a link, drop a list, or search by name.";
-            Chip { text: "Clipboard watch"; icon: "clipboard"; selected: AppState.clip-watch; clicked => { AppState.clip-watch = !AppState.clip-watch; AppState.opts-changed(); } }
+        VerticalLayout { spacing: Theme.s2;
+            Head {
+                title: "Download"; lead: "Paste a link, drop a list, or search by name.";
+                Chip { text: "Clipboard watch"; icon: "clipboard"; selected: AppState.clip-watch; clicked => { AppState.clip-watch = !AppState.clip-watch; AppState.opts-changed(); } }
+            }
         }
     }
     Reveal { on: root.on; i: 1;
@@ -30,12 +34,12 @@ export component HomeScreen inherits Screen {
                     x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: Theme.r3 + 2px;
                     border-width: 3px; border-color: Theme.acc.transparentize(0.82);
                     opacity: inp.has-focus ? 1 : 0;
-                    animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
                 }
                 Rectangle {
                     border-radius: Theme.r3; border-width: 1px;
                     border-color: inp.has-focus || drop.has-drag ? Theme.acc : transparent;
-                    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
                 }
                 VerticalLayout {
                     padding: Theme.s4; spacing: Theme.s3;
@@ -88,12 +92,17 @@ export component HomeScreen inherits Screen {
                         Button { text: "Search by name"; icon: "magnifying-glass"; ghost: true; clicked => { AppState.search(AppState.link-text); } }
                         Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(); } }
                         Button { text: "Channels"; icon: "bookmark-simple"; ghost: true; clicked => { AppState.channels(); } }
+                        Button { text: "Surprise me"; icon: "star"; ghost: true; clicked => { FunState.surprise(); } }
                         Rectangle { }
                         Button { text: "Add to queue"; icon: "download-simple"; primary: true; slide: true; clicked => { AppState.add-link(); } }
                     }
                 }
             }
         }
+    }
+    if AppState.search-busy && AppState.results.length == 0: SkeletonRows { }
+    if !AppState.search-busy && AppState.results.length == 0 && AppState.status == "No results.": Card {
+        EmptyState { icon: "magnifying-glass"; text: "Nothing found for that search."; action: "Try another name"; clicked => { AppState.status = ""; AppState.link-text = ""; AppState.paste-tick += 1; } }
     }
     if AppState.results.length > 0: Card {
         VerticalLayout {
@@ -104,7 +113,7 @@ export component HomeScreen inherits Screen {
                 accessible-label: r.title;
                 accessible-description: r.sub + " " + r.views + " " + r.dur;
                 accessible-action-default => { AppState.pick-result(n); }
-                animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                animate background { duration: Theme.t(120ms); easing: Theme.curve; }
                 Focus { radius: Theme.r2; act => { AppState.pick-result(n); } }
                 ta := TouchArea { clicked => { AppState.pick-result(n); } }
                 HorizontalLayout {
@@ -182,7 +191,7 @@ export component HomeScreen inherits Screen {
     }
     Card {
         VerticalLayout {
-            if AppState.jobs.length == 0: Rectangle { height: 56px; Text { text: "The queue is empty."; color: Theme.muted; font-size: Theme.fs; } }
+            if AppState.jobs.length == 0: Hop { text: "The queue is empty."; }
             for j[n] in AppState.jobs: JobRow { job: j; compact: true; i: n; cancel => { AppState.cancel-job(n); } }
         }
     }

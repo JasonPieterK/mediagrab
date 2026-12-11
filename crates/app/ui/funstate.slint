@@ -1,0 +1,21 @@
+// State for the fun features: Wrapped card, Surprise me, Queue race view.
+export struct WrapStat { label: string, value: string, sub: string }
+
+export global FunState {
+    // Queue race view, saved in data.json
+    in-out property <bool> race: false;
+    callback surprise();
+    callback race-changed();
+}
+
+export global WrappedState {
+    in-out property <bool> open: false;
+    in-out property <string> year;
+    in-out property <[WrapStat]> stats;
+    // Rust crops the window snapshot to the card, so it needs these.
+    out property <length> card-w: 560px;
+    out property <length> card-h: 308px;
+    out property <length> total-h: 360px;
+    callback show();
+    callback save-image();
+}

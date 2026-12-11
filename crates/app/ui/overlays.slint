@@ -1,0 +1,188 @@
+// v0.3.0 shell parts: drop overlay, command palette, undo toast, skeleton rows, empty state, look settings, job detail.
+import { Theme } from "theme.slint";
+import { Icon, Button, Card, OptRow } from "components.slint";
+import { JobItem } from "state.slint";
+import { Shell } from "shell.slint";
+
+export component DropOverlay inherits Rectangle {
+    in property <bool> on;
+    background: Theme.bg.transparentize(0.12);
+    opacity: on ? 1 : 0;
+    animate opacity { duration: Theme.d(160ms); easing: Theme.curve; }
+    Rectangle {
+        x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4; height: parent.height - 2 * Theme.s4;
+        border-radius: Theme.r3; border-width: 2px; border-color: Theme.acc; background: Theme.acc.transparentize(0.9);
+        VerticalLayout {
+            alignment: center; spacing: Theme.s3;
+            HorizontalLayout { alignment: center; Icon { name: "tray-arrow-down"; size: 40px; tint: Theme.acc-t; } }
+            Text { text: "Drop links or a .txt file"; color: Theme.text; font-size: 18px * Theme.scale; font-weight: 600; horizontal-alignment: center; }
+            Text { text: "They go into the queue."; color: Theme.gray; font-size: Theme.fs; horizontal-alignment: center; }
+        }
+    }
+}
+
+export component Palette inherits Rectangle {
+    background: #00000080;
+    TouchArea { clicked => { Shell.pal-open = false; } }
+    Rectangle {
+        x: (parent.width - self.width) / 2; y: 96px; width: min(480px, parent.width - 2 * Theme.s5);
+        height: col.preferred-height;
+        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        TouchArea { }
+        col := VerticalLayout {
+            Rectangle {
+                height: 48px;
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                    VerticalLayout { alignment: center; Icon { name: "magnifying-glass"; tint: Theme.gray; } }
+                    inp := TextInput {
+                        vertical-alignment: center; single-line: true; font-size: Theme.fs; color: Theme.text;
+                        accessible-label: "Command";
+                        init => { self.focus(); Shell.pal-query(""); }
+                        edited => { Shell.pal-query(self.text); }
+                        key-pressed(e) => {
+                            if e.text == Key.Escape { Shell.pal-open = false; return accept; }
+                            if e.text == Key.DownArrow { Shell.pal-sel = Math.min(Shell.pal-sel + 1, Shell.pal-items.length - 1); return accept; }
+                            if e.text == Key.UpArrow { Shell.pal-sel = Math.max(Shell.pal-sel - 1, 0); return accept; }
+                            if e.text == Key.Return {
+                                if Shell.pal-sel >= 0 && Shell.pal-sel < Shell.pal-items.length { Shell.pal-run(Shell.pal-items[Shell.pal-sel].action); }
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+                if inp.text == "": Text { x: 2 * Theme.s4 + 18px; height: parent.height; text: "Type a command"; color: Theme.muted; font-size: Theme.fs; vertical-alignment: center; }
+            }
+            VerticalLayout {
+                padding: Theme.s2;
+                for it[n] in Shell.pal-items: Rectangle {
+                    height: 36px; border-radius: Theme.r2; background: n == Shell.pal-sel || pt.has-hover ? Theme.hover : transparent;
+                    pt := TouchArea { clicked => { Shell.pal-run(it.action); } }
+                    Text { x: Theme.s3; text: it.label; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; height: parent.height; }
+                }
+                if Shell.pal-items.length == 0: Rectangle { height: 36px; Text { text: "No match."; color: Theme.muted; font-size: Theme.fs; } }
+            }
+        }
+    }
+}
+
+export component UndoToast inherits Rectangle {
+    in property <string> text;
+    in property <bool> on: false;
+    callback undo();
+    visible: on || self.opacity > 0.01;
+    width: row.preferred-width + Theme.s4; height: 44px;
+    background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+    opacity: on ? 1 : 0;
+    animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }
+    row := HorizontalLayout {
+        padding-left: Theme.s4; padding-right: Theme.s2; spacing: Theme.s3; alignment: center;
+        Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Button { text: "Undo"; ghost: true; clicked => { root.undo(); } } }
+    }
+}
+
+// Placeholder rows while a search runs. Pulses, and holds still under reduced motion.
+export component SkeletonRows inherits Card {
+    private property <bool> hi: false;
+    Timer { interval: 700ms; running: !Theme.reduce; triggered => { root.hi = !root.hi; } }
+    VerticalLayout {
+        for n in 4: Rectangle {
+            height: 88px;
+            opacity: root.hi && !Theme.reduce ? 0.45 : 1;
+            animate opacity { duration: Theme.d(700ms); easing: ease-in-out; }
+            HorizontalLayout {
+                padding-left: Theme.s4; padding-right: Theme.s4; padding-top: Theme.s2; padding-bottom: Theme.s2; spacing: Theme.s3;
+                Rectangle { width: 128px; height: 72px; border-radius: Theme.r2; background: Theme.line; }
+                VerticalLayout {
+                    alignment: center; spacing: Theme.s2;
+                    Rectangle { height: 14px; width: 62%; border-radius: Theme.r1; background: Theme.line; }
+                    Rectangle { height: 12px; width: 34%; border-radius: Theme.r1; background: Theme.hover; }
+                }
+            }
+        }
+    }
+}
+
+// Two stacked cards with an icon, one sentence and one action.
+export component EmptyState inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <string> action;
+    callback clicked();
+    height: 184px;
+    VerticalLayout {
+        alignment: center; spacing: Theme.s3;
+        Rectangle {
+            height: 64px;
+            Rectangle { x: (parent.width - 44px) / 2 - 8px; y: 10px; width: 44px; height: 44px; border-radius: Theme.r3; background: Theme.hover; transform-rotation: -8deg; }
+            Rectangle {
+                x: (parent.width - 48px) / 2; width: 48px; height: 48px; y: 8px; border-radius: Theme.r3;
+                background: Theme.blue-b; border-width: 1px; border-color: Theme.line;
+                Icon { name: root.icon; size: 22px; tint: Theme.blue-f; x: 13px; y: 13px; }
+            }
+        }
+        Text { text: root.text; color: Theme.gray; font-size: Theme.fs; horizontal-alignment: center; }
+        HorizontalLayout { alignment: center; Button { text: root.action; primary: true; clicked => { root.clicked(); } } }
+    }
+}
+
+// Accent swatches and text size, applied live through Theme.
+export component LookRows inherits VerticalLayout {
+    OptRow { icon: "star"; title: "Accent color"; sub: "Buttons, focus rings and highlights";
+        HorizontalLayout {
+            spacing: Theme.s2;
+            for k in 9: Rectangle {
+                width: 22px; height: 22px; border-radius: 11px;
+                background: k == 0 ? Theme.acc-def : Theme.swatches[k - 1];
+                border-width: 2px; border-color: Theme.accent-idx == k ? Theme.text : transparent;
+                accessible-role: button; accessible-label: k == 0 ? "Theme default accent" : "Accent " + k;
+                transform-scale: sw.pressed ? Theme.pop : 1.0;
+                animate transform-scale { duration: Theme.d(140ms); easing: Theme.curve; }
+                sw := TouchArea { clicked => { Theme.accent-idx = k; Shell.look-changed(); } }
+            }
+        }
+    }
+    OptRow { icon: "note-pencil"; title: "Text size"; sub: Math.round(Theme.scale * 100) + " percent";
+        track := Rectangle {
+            width: 180px; height: 24px;
+            accessible-role: slider; accessible-label: "Text size";
+            Rectangle { y: 10px; height: 4px; border-radius: 2px; background: Theme.line; }
+            Rectangle { y: 10px; height: 4px; border-radius: 2px; background: Theme.acc; width: (Theme.scale - 0.9) / 0.35 * (parent.width - 16px) + 8px; }
+            Rectangle { x: (Theme.scale - 0.9) / 0.35 * (parent.width - 16px); y: 4px; width: 16px; height: 16px; border-radius: 8px; background: Theme.text; }
+            st := TouchArea {
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down { Theme.scale = track.pick(self.mouse-x, self.width); }
+                    if e.kind == PointerEventKind.up { Shell.look-changed(); }
+                }
+                moved => { if self.pressed { Theme.scale = track.pick(self.mouse-x, self.width); } }
+            }
+            pure public function pick(x: length, w: length) -> float { Math.round(90 + Math.max(0, Math.min(1, (x - 8px) / (w - 16px))) * 35) / 100 }
+        }
+    }
+}
+
+export component JobDetail inherits VerticalLayout {
+    in property <JobItem> job;
+    in property <int> n;
+    in property <int> count;
+    padding: Theme.s4; spacing: Theme.s3;
+    Text { text: job.title; color: Theme.text; font-size: Theme.fs; font-weight: 600; overflow: elide; }
+    HorizontalLayout {
+        spacing: Theme.s5;
+        for kv in [{ k: "Speed", v: job.speed }, { k: "Size", v: Shell.det-size }, { k: "ETA", v: job.eta }, { k: "Done", v: Math.round(job.pct) + "%" }]: VerticalLayout {
+            Text { text: kv.k; color: Theme.gray; font-size: Theme.fs-small; }
+            Text { text: kv.v; color: Theme.text; font-size: Theme.fs; font-weight: 500; }
+        }
+    }
+    Text { text: Shell.det-lines; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: Theme.s2;
+        Button { text: "Move up"; opacity: n > 0 ? 1 : 0.4; clicked => { Shell.move-job(n, -1); } }
+        Button { text: "Move down"; icon: "caret-down"; opacity: n < count - 1 ? 1 : 0.4; clicked => { Shell.move-job(n, 1); } }
+        Rectangle { }
+        Button { text: "Close"; ghost: true; clicked => { Shell.job-sel = -1; } }
+    }
+}

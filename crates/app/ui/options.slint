@@ -3,6 +3,9 @@ import { Theme } from "theme.slint";
 import { Icon, Button, IconButton, Chip, Segmented, Card, Reveal, SwitchRow, Field, OptRow } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { LookRows } from "overlays.slint";
+import { LibraryOptions } from "library.slint";
+import { SubsCard, ChanPresets } from "engine.slint";
 
 export component OptionsScreen inherits Screen {
     callback pick-dest();
@@ -10,8 +13,8 @@ export component OptionsScreen inherits Screen {
     private property <[string]> naming-b: ["01 - Title", "Date - Title", "Title [id]", "Safe filenames"];
     private property <[string]> limits: ["Off", "2 MB/s", "5 MB/s"];
     private property <[string]> cookies: ["None", "Chrome", "Edge", "Firefox"];
-    private property <[string]> sorts: ["Off", "Channel", "Format"];
-    private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean", "Matcha"];
+    private property <[string]> sorts: ["Off", "Channel", "Format", "Month"];
+    private property <[string]> themes: ["Dark", "Light", "Mocha", "Ocean", "Matcha", "Snow", "Sakura"];
 
     Reveal { on: root.on; i: 0;
         Head { title: "Options"; lead: "Every setting applies to the next download.";
@@ -45,7 +48,7 @@ export component OptionsScreen inherits Screen {
             SwitchRow { icon: "bookmark-simple"; title: "Skip known files"; sub: "Use the archive for each format"; checked <=> AppState.o-dedupe; toggled => { AppState.opts-changed(); } }
             OptRow { icon: "browser"; title: "Cookies from browser"; sub: "Use the login of one browser";
                 Segmented { items: cookies; seg-w: 72px; current <=> AppState.o-cookies; selected => { AppState.opts-changed(); } } }
-            OptRow { icon: "folder-open"; title: "Sort into folders"; sub: "By channel or by format";
+            OptRow { icon: "folder-open"; title: "Sort into folders"; sub: "By channel, format or month";
                 Segmented { items: sorts; seg-w: 72px; current <=> AppState.o-sort; selected => { AppState.opts-changed(); } } }
         } }
     }
@@ -60,6 +63,7 @@ export component OptionsScreen inherits Screen {
                     for nm[n] in naming-b: Chip { text: nm; selected: AppState.o-naming == n + 5; clicked => { AppState.o-naming = n + 5; AppState.opts-changed(); } }
                 }
             }
+            Card { LibraryOptions { } }
         }
     }
     Reveal { on: root.on; i: 4;
@@ -70,7 +74,7 @@ export component OptionsScreen inherits Screen {
                 for p[n] in AppState.presets: Rectangle {
                     height: 56px;
                     background: AppState.flash-preset == n ? Theme.blue-b : transparent;
-                    animate background { duration: Theme.t(600ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(600ms); easing: Theme.curve; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s3; spacing: Theme.s2;
                         VerticalLayout { alignment: center;
                             Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
@@ -83,6 +87,8 @@ export component OptionsScreen inherits Screen {
             } }
         }
     }
+    Reveal { on: root.on; i: 4; SubsCard { } }
+    Reveal { on: root.on; i: 4; ChanPresets { } }
     Reveal { on: root.on; i: 5;
         VerticalLayout { spacing: Theme.s3;
             H2 { text: "FOLDER AND LOOK"; }
@@ -95,7 +101,10 @@ export component OptionsScreen inherits Screen {
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
                     Segmented { items: themes; seg-w: 68px; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
+                LookRows { }
+                SwitchRow { icon: "lightning-slash"; title: "Fun animations"; sub: "Springy bounces and pops"; checked <=> Theme.fun; toggled => { AppState.opts-changed(); } }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
+                SwitchRow { icon: "tray-arrow-down"; title: "Close to tray"; sub: "Closing the window keeps downloads running in the tray"; checked <=> AppState.o-close-tray; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }
             } }

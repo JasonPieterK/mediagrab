@@ -1,13 +1,19 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
+mod library_ui;
+mod engine;
+mod fun;
 mod opts;
+mod shell;
+mod tray;
+mod tips;
 
 slint::include_modules!();
 
 use app::App;
 use mediagrab_core::cmd::{is_playlist, Mode};
-use mediagrab_core::{share, store, system, ytdlp};
+use mediagrab_core::{library, share, store, system, ytdlp};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -75,7 +81,7 @@ fn size_text(b: u64) -> String {
     }
 }
 
-fn day_text(d: &str) -> String {
+pub fn day_text(d: &str) -> String {
     const M: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
@@ -91,16 +97,22 @@ fn day_text(d: &str) -> String {
 
 pub fn refresh_history(ui: &MainWindow, a: &App) {
     let st = ui.global::<AppState>();
-    let hist: Vec<HistItem> = a
-        .data
-        .history
-        .iter()
-        .map(|h| HistItem {
-            title: h.title.as_str().into(),
-            fmt: h.fmt.as_str().into(),
-            date: day_text(&h.date).into(),
-            size: size_text(h.size).into(),
-            path: h.path.as_str().into(),
+    let lib = ui.global::<LibState>();
+    let fmt = ["", "MP3", "MP4", "FLAC", "OTHER"][lib.get_hist_fmt().clamp(0, 4) as usize];
+    let days = [0, 7, 30][lib.get_hist_days().clamp(0, 2) as usize];
+    let shown = library::filter_history(&a.data.history, &lib.get_hist_q(), fmt, days, store::today());
+    let hist: Vec<HistItem> = shown
+        .into_iter()
+        .map(|i| {
+            let h = &a.data.history[i];
+            HistItem {
+                title: h.title.as_str().into(),
+                fmt: h.fmt.as_str().into(),
+                date: day_text(&h.date).into(),
+                size: size_text(h.size).into(),
+                path: h.path.as_str().into(),
+                idx: i as i32,
+            }
         })
         .collect();
     st.set_hist(ModelRc::new(VecModel::from(hist)));
@@ -109,6 +121,16 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
     st.set_st_lists(s.playlists as i32);
     st.set_tip(store::tip_of_the_day().into());
+    let got: Vec<BadgeItem> = mediagrab_core::badges::ALL
+        .iter()
+        .map(|b| BadgeItem {
+            id: b.0.into(),
+            name: b.1.into(),
+            desc: b.2.into(),
+            got: a.data.badges.iter().any(|x| x == b.0),
+        })
+        .collect();
+    st.set_badges(ModelRc::new(VecModel::from(got)));
 }
 
 fn open(p: &Path) {
@@ -192,7 +214,7 @@ fn open_file(p: &str, select: bool) {
 }
 
 /// Fetch and decode a YouTube thumbnail off the UI thread, then put it in result row `n` if it still shows `id`.
-fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
+pub fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
     std::thread::spawn(move || {
         let Ok(img) = image::load_from_memory(&ytdlp::thumbnail_bytes(&id)) else {
             return;
@@ -223,7 +245,7 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     let added: Vec<&str> = text
         .lines()
         .flat_map(|l| l.split_whitespace())
-        .filter(|w| a.add(w, mode, q.clone()))
+        .filter(|w| library_ui::add(a, ui, w, mode, q.clone()))
         .collect();
     let n = added.len();
     if n > 0 && a.data.opts.preview {
@@ -343,10 +365,13 @@ fn main() -> Result<(), slint::PlatformError> {
         last_clip: String::new(),
         share: None,
         toast_timer: Timer::default(),
+        eng: Default::default(),
     };
     opts::apply(&ui, &app.data);
     refresh_history(&ui, &app);
     APP.with(|a| *a.borrow_mut() = Some(app));
+    shell::init(&ui);
+    fun::init(&ui);
     let st = ui.global::<AppState>();
     // For scripts/shots/capture.ps1: open on a given page.
     if let Some(p) = std::env::var("MEDIAGRAB_START_PAGE")
@@ -355,8 +380,10 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         st.set_page(p.clamp(0, 3));
     }
+    engine::init(&ui);
     st.set_version(env!("CARGO_PKG_VERSION").into());
     whats_new(&ui);
+    library_ui::init(&ui);
     st.on_check_update(|| app::check_app_update(false));
     st.on_install_update(app::install_app_update);
     if st.get_o_auto_update() {
@@ -526,11 +553,23 @@ fn main() -> Result<(), slint::PlatformError> {
     st.on_pause_all(|| {
         with(|a| a.pause_all());
     });
-    st.on_cancel_all(|| {
-        with(|a| a.cancel_all());
+    st.on_cancel_all({
+        let w = w.clone();
+        move || {
+            if let Some(ui) = w.upgrade() {
+                shell::cancel_all(&ui);
+            }
+        }
     });
     st.on_play_chime(|| {
         with(|a| system::play_chime(&a.data.chime, true));
+    });
+    st.on_click_sound(|| {
+        with(|a| {
+            if a.data.extra.get("ui_sounds").and_then(|v| v.as_bool()) == Some(true) {
+                system::play_click(&a.data.chime);
+            }
+        });
     });
     st.on_open_path(|p| open(Path::new(p.as_str())));
     st.on_open_file(|p| open_file(&p, false));
@@ -777,5 +816,7 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     });
-    ui.run()
+    let _tray = tray::setup(&ui);
+    ui.show()?;
+    slint::run_event_loop_until_quit()
 }

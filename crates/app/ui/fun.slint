@@ -1,0 +1,87 @@
+// Fun bits: confetti burst, sidebar mascot, badge strip.
+import { Theme } from "theme.slint";
+import { AppState } from "state.slint";
+import { Card, Icon } from "components.slint";
+
+// Pieces fly out of the upper middle, fall and fade. `p` runs 0 to 1 over 1.6 s.
+export component Confetti inherits Rectangle {
+    private property <float> p: 0;
+    private property <int> tick: AppState.done-tick;
+    private property <[color]> cols: [Theme.acc, Theme.acc-t, Theme.green-f, Theme.blue-f, Theme.red-f];
+    changed tick => { if AppState.o-celebrate && !Theme.reduce { p = 0.001; run.running = true; } }
+    run := Timer { running: false; interval: 16ms; triggered => { p = Math.min(1, p + 0.01); if p >= 1 { p = 0; self.running = false; } } }
+    for n in 28: Rectangle {
+        private property <float> a: n * 2.399;
+        private property <length> r: (110px + mod(n, 6) * 42px) * (1 - Math.pow(1 - p, 3));
+        width: 7px; height: 11px; border-radius: 1px; background: cols[mod(n, 5)];
+        visible: p > 0;
+        x: root.width / 2 + Math.cos(a * 1rad) * r;
+        y: root.height * 0.38 - Math.abs(Math.sin(a * 1rad)) * r * 0.9 + 420px * p * p;
+        transform-rotation: (n * 37deg) + 540deg * p;
+        opacity: p < 0.6 ? 1 : (1 - p) / 0.4;
+    }
+}
+
+// 22 px glyph with four states. Loops run only while shown; none with reduced motion.
+component Bob inherits Rectangle {
+    // 0 idle, 1 downloading, 2 done, 3 error
+    in property <int> kind;
+    private property <float> ph: 0;
+    init => { ph = 1; }
+    width: 28px; height: 28px;
+    animate ph {
+        duration: kind == 1 ? 260ms : kind == 2 ? 280ms : 60ms;
+        easing: ease-in-out; iteration-count: -1; direction: alternate;
+    }
+    Rectangle {
+        x: kind == 3 ? (ph - 0.5) * 4px : 0px;
+        y: kind == 1 ? -1.5px * ph : kind == 2 ? -7px * ph : 0px;
+        width: 28px; height: 28px; border-radius: 6px; background: Theme.acc; clip: true;
+        transform-rotation: kind == 1 ? -9deg + 18deg * ph : 0deg;
+        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; }
+    }
+}
+
+export component Mascot inherits Rectangle {
+    // 0 none, 2 hop, 3 shake: set for 1.2 s after the queue ends or a job fails
+    private property <int> burst: 0;
+    private property <int> done-tick: AppState.done-tick;
+    private property <int> n-failed: AppState.n-failed;
+    private property <int> kind: burst > 0 ? burst : AppState.n-running > 0 ? 1 : 0;
+    changed done-tick => { burst = 2; off.running = true; }
+    changed n-failed => { if n-failed > 0 { burst = 3; off.running = true; } }
+    off := Timer { running: false; interval: 1200ms; triggered => { burst = 0; self.running = false; } }
+    width: 28px; height: 28px;
+    if !Theme.reduce && kind != 0: Bob { kind: root.kind; }
+    if Theme.reduce || kind == 0: Rectangle { width: 28px; height: 28px; border-radius: 6px; background: Theme.acc; clip: true;
+        Image { source: @image-url("../../../assets/logo/glyph.png"); width: 28px; height: 28px; } }
+}
+
+export component BadgeStrip inherits Card {
+    private property <length> cw: (self.width - 2 * Theme.s4) / 4;
+    height: 2 * 44px + 2 * Theme.s4 - 4px;
+    pure function glyph(id: string) -> string {
+        id == "first" ? "download-simple" : id == "files10" ? "files" : id == "files100" ? "trophy" : id == "files500" ? "hard-drives"
+        : id == "streak7" ? "flame" : id == "night" ? "moon" : "film-strip"
+    }
+    pure function tile(id: string) -> color {
+        id == "first" ? Theme.blue-b : id == "files10" ? Theme.teal-b : id == "files100" ? Theme.green-b : id == "files500" ? Theme.gp-b
+        : id == "streak7" ? Theme.red-b : id == "night" ? Theme.blue-b : Theme.teal-b
+    }
+    pure function tone(id: string) -> color {
+        id == "first" ? Theme.blue-f : id == "files10" ? Theme.teal-f : id == "files100" ? Theme.green-f : id == "files500" ? Theme.gp-f
+        : id == "streak7" ? Theme.red-f : id == "night" ? Theme.blue-f : Theme.teal-f
+    }
+    for b[i] in AppState.badges: Rectangle {
+        x: Theme.s4 + mod(i, 4) * cw; y: Theme.s4 + floor(i / 4) * 44px;
+        width: cw - Theme.s2; height: 40px; border-radius: Theme.r2;
+        background: tile(b.id); opacity: b.got ? 1 : 0.5;
+        HorizontalLayout { padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2;
+            VerticalLayout { alignment: center; Icon { name: glyph(b.id); tint: tone(b.id); size: 18px; } }
+            VerticalLayout { alignment: center;
+                Text { text: b.name; color: tone(b.id); font-size: Theme.fs-small; font-weight: 600; overflow: elide; }
+                Text { text: b.got ? "Earned" : b.desc; color: tone(b.id); font-size: 11px; overflow: elide; }
+            }
+        }
+    }
+}

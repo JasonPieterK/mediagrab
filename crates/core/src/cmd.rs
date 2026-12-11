@@ -1,4 +1,5 @@
 //! yt-dlp command building. Port of `engine.py:build_cmd`.
+use crate::subs::{sort_key, sub_args};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -57,6 +58,10 @@ pub struct Opts {
     pub preview: bool,
     pub trim: String,
     pub shutdown: bool,
+    /// File name pattern like `{channel} - {title}`. Empty = use `naming`.
+    pub template: String,
+    pub edit_tags: bool,
+    pub subs: crate::subs::SubOpts,
 }
 
 impl Default for Opts {
@@ -79,6 +84,9 @@ impl Default for Opts {
             preview: false,
             trim: String::new(),
             shutdown: false,
+            template: String::new(),
+            edit_tags: false,
+            subs: Default::default(),
         }
     }
 }
@@ -134,15 +142,23 @@ pub fn is_playlist(url: &str) -> bool {
     url.contains("list=") || url.contains("/playlist")
 }
 
+/// Fragment threads per job. Total stays near 12 connections whatever the job count.
+fn frag_threads(parallel: u32) -> u32 {
+    (12 / parallel.max(1)).clamp(2, 8)
+}
+
 pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String> {
     let o = &cfg.opts;
     let mode = cfg.mode;
-    let folder = match o.sort.as_str() {
-        "channel" => "%(channel,uploader|Unknown)s/".to_string(),
-        "format" => format!("{}/", mode.as_str().to_uppercase()),
-        _ => String::new(),
-    };
-    let (_, name, splits, name_flags) = naming(&o.naming);
+    let folder = crate::library::sort_prefix(&o.sort, mode);
+    let (_, name, mut splits, mut name_flags) = naming(&o.naming);
+    // A valid template replaces the naming choice. A bad one is ignored.
+    let tpl = crate::library::file_template(&o.template).ok();
+    if tpl.is_some() {
+        splits = false;
+        name_flags = &[];
+    }
+    let out_name = tpl.unwrap_or_else(|| format!("{name}.%(ext)s"));
     let mut c: Vec<String> = Vec::new();
     let mut add = |xs: &[&str]| c.extend(xs.iter().map(|s| s.to_string()));
     add(&[
@@ -153,9 +169,10 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "never",
         "--no-warnings",
         "-N",
-        "8",
+        &frag_threads(o.parallel).to_string(),
         "--http-chunk-size",
         "10M",
+        "--continue",
         "--retries",
         "10",
         "--fragment-retries",
@@ -170,19 +187,22 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "-P",
         &cfg.out_dir,
         "-o",
-        &format!("{folder}{name}.%(ext)s"),
+        &format!("{folder}{out_name}"),
     ]);
     add(name_flags);
     add(&[
         "--print",
         "before_dl:T|%(playlist_index|)s|%(n_entries|)s|%(title)s",
         "--print",
-        "after_move:F|%(webpage_url)s|%(filepath)s|%(title)s",
+        "after_move:F|%(webpage_url)s|%(filepath)s|%(title)s\t%(channel,uploader|)s",
         "--progress-template",
         PROGRESS,
     ]);
     if mode.is_audio() {
         add(&["-x", "--audio-format", mode.as_str()]);
+        if !o.subs.audio.is_empty() {
+            add(&["-S", &sort_key(&o.subs.audio, "")]);
+        }
         if mode == Mode::Mp3 {
             add(&[
                 "--audio-quality",
@@ -227,7 +247,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
             "-f",
             &f,
             "-S",
-            "ext:mp4:m4a",
+            &sort_key(&o.subs.audio, "ext:mp4:m4a"),
             "--merge-output-format",
             "mp4",
         ]);
@@ -243,6 +263,9 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
             ]);
         }
     }
+    // After `extras`, so its default subtitle flags do not win.
+    let subs = sub_args(&o.subs, mode == Mode::Mp4);
+    add(&subs.iter().map(String::as_str).collect::<Vec<_>>());
     if !o.trim.is_empty() {
         add(&[
             "--download-sections",
@@ -301,6 +324,17 @@ mod tests {
     fn has(c: &[String], pair: &[&str]) -> bool {
         c.windows(pair.len())
             .any(|w| w.iter().zip(pair).all(|(a, b)| a == b))
+    }
+
+    #[test]
+    fn template_and_month_sort() {
+        let mut c = cfg(Mode::Mp3);
+        c.opts.sort = "month".into();
+        c.opts.template = "{channel} - {title}".into();
+        let cmd = build_cmd("yt", "U", &c, false);
+        assert!(has(&cmd, &["-o", "%(epoch>%Y-%m)s/%(channel,uploader|Unknown)s - %(title)s.%(ext)s"]));
+        c.opts.template = "a/{title}".into(); // bad pattern falls back to naming
+        assert!(has(&build_cmd("yt", "U", &c, false), &["-o", "%(epoch>%Y-%m)s/%(title)s.%(ext)s"]));
     }
 
     #[test]
@@ -392,6 +426,34 @@ mod tests {
             &["--playlist-items", "1,3"]
         ));
     }
+    #[test]
+    fn subs_audio_lang_and_continue() {
+        let mut g = cfg(Mode::Mp4);
+        g.opts.extras = true;
+        g.opts.subs.lang = "id".into();
+        g.opts.subs.audio = "es".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(&c, &["--continue"]));
+        assert!(has(&c, &["-S", "lang:es,ext:mp4:m4a"]));
+        let last = c.iter().rposition(|x| x == "--sub-langs").unwrap();
+        assert_eq!(c[last + 1], "id.*");
+        let mut a = cfg(Mode::Mp3);
+        a.opts.subs = g.opts.subs.clone();
+        let c = build_cmd("yt", "U", &a, false);
+        assert!(has(&c, &["-S", "lang:es"]) && !has(&c, &["--write-subs"]));
+    }
+    #[test]
+    fn fragment_threads_follow_parallel() {
+        for (p, n) in [(0, "8"), (1, "8"), (2, "6"), (3, "4"), (6, "2"), (20, "2")] {
+            let mut k = cfg(Mode::Mp3);
+            k.opts.parallel = p;
+            let c = build_cmd("yt-dlp", "u", &k, false);
+            assert!(has(&c, &["-N", n]), "parallel {p}");
+            assert!(has(&c, &["--http-chunk-size", "10M"]));
+            assert!(!c.iter().any(|a| a == "--no-part"));
+        }
+    }
+
     #[test]
     fn playlist_detect() {
         assert!(is_playlist("https://x/watch?v=1&list=2"));

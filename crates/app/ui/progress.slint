@@ -1,38 +1,55 @@
 // Progress screen: one row for each job, queue actions, finish options.
 import { Theme } from "theme.slint";
-import { Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.slint";
+import { Hop, Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.slint";
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { Shell } from "shell.slint";
+import { EmptyState, JobDetail } from "overlays.slint";
+import { ScheduleRow } from "engine.slint";
+import { FunState } from "funstate.slint";
+import { RaceView } from "race.slint";
 
 export component ProgressScreen inherits Screen {
-    private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent"];
+    private property <[string]> chimes: ["Soft", "Arcade", "Bell", "Silent", "Retro", "Wood"];
     Reveal { on: root.on; i: 0;
         Head {
             title: "Queue";
             lead: AppState.n-running + " running, " + AppState.n-paused + " paused, " + AppState.n-failed + " failed. Parallel: " + AppState.o-parallel + ".";
+            Button { text: FunState.race ? "List view" : "Race view"; icon: "speedometer"; clicked => { FunState.race = !FunState.race; FunState.race-changed(); } }
             Button { text: "Pause all"; icon: "pause"; clicked => { AppState.pause-all(); } }
             Button { text: "Cancel all"; icon: "stop"; clicked => { AppState.cancel-all(); } }
         }
     }
     Reveal { on: root.on; i: 1;
-        Card { VerticalLayout {
-            if AppState.jobs.length == 0: Rectangle { height: 72px; Text { text: "No jobs yet. Add links on the Download page."; color: Theme.muted; font-size: Theme.fs; } }
+        VerticalLayout {
+        if FunState.race: RaceView { }
+        if !FunState.race: Card { VerticalLayout {
+            if AppState.jobs.length == 0: EmptyState { icon: "queue"; text: "No jobs yet. Add links to start."; action: "Add links"; clicked => { Shell.goto-req = 0; } }
             for j[n] in AppState.jobs: JobRow {
                 job: j; i: n;
                 pause => { AppState.pause-job(n); }
                 cancel => { AppState.cancel-job(n); }
                 retry => { AppState.retry-job(n); }
+                select => { Shell.job-sel = Shell.job-sel == n ? -1 : n; }
             }
+            if Shell.job-sel >= 0 && Shell.job-sel < AppState.jobs.length: JobDetail { job: AppState.jobs[Shell.job-sel]; n: Shell.job-sel; count: AppState.jobs.length; }
         } }
+        }
     }
-    Reveal { on: root.on; i: 2;
+    Reveal { on: root.on; i: 2; ScheduleRow { } }
+    Reveal { on: root.on; i: 3;
         VerticalLayout { spacing: Theme.s3;
             H2 { text: "WHEN THE QUEUE ENDS"; }
             Card { VerticalLayout {
                 SwitchRow { icon: "lightning-slash"; title: "Shut down the PC"; sub: "Ask first. You can cancel for 60 seconds."; checked <=> AppState.o-shutdown; toggled => { AppState.opts-changed(); } }
-                OptRow { icon: "speaker-high"; title: "Chime"; sub: "Soft, arcade, bell, or silent";
-                    Segmented { items: chimes; seg-w: 68px; current <=> AppState.o-chime; selected => { AppState.opts-changed(); AppState.play-chime(); } } }
+                OptRow { icon: "speaker-high"; title: "Sound pack"; sub: "Done, error and click sounds";
+                    HorizontalLayout { spacing: Theme.s2;
+                        Segmented { items: chimes; seg-w: 60px; current <=> AppState.o-chime; selected => { AppState.opts-changed(); AppState.play-chime(); } }
+                        Button { text: "Preview"; clicked => { AppState.play-chime(); } }
+                    } }
+                SwitchRow { icon: "speaker-high"; title: "UI sounds"; sub: "A click on main buttons. Off with the Silent pack."; checked <=> AppState.o-ui-sounds; toggled => { AppState.opts-changed(); } }
+                SwitchRow { icon: "flame"; title: "Celebrate when done"; sub: "A short confetti burst when the queue finishes"; checked <=> AppState.o-celebrate; toggled => { AppState.opts-changed(); } }
             } }
         }
     }
