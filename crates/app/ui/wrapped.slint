@@ -25,7 +25,7 @@ export component WrappedDialog inherits Rectangle {
             Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
             accessible-role: groupbox;
             accessible-label: "Your " + WrappedState.year + " on MediaGrab";
-            Rectangle { x: 0; y: 0; height: 4px; background: Theme.acc; }
+            Rectangle { x: Theme.r3; y: 0; width: parent.width - 2 * Theme.r3; height: 4px; background: Theme.acc; }
             Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: Theme.fs-small; font-weight: 600; }
             Text { x: Theme.s5; y: Theme.s5 + 18px; text: "Your " + WrappedState.year; color: Theme.text; font-size: 28px; font-weight: 700; }
             for s[n] in WrappedState.stats: Rectangle {

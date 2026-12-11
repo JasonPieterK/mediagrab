@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 - 2026-12-11
+### Changed
+- Smooth squircle corners on cards, buttons, chips, dialogs and badges.
+### Fixed
+- Removed unused tip code.
+
 ## 0.8.0 - 2026-12-11
 ### New
 - Drop links or files anywhere on the window. Press Ctrl+K for a command palette.

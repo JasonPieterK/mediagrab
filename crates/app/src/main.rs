@@ -7,7 +7,6 @@ mod fun;
 mod opts;
 mod shell;
 mod tray;
-mod tips;
 
 slint::include_modules!();
 
