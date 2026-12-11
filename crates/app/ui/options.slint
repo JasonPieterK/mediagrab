@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Icon, Button, IconButton, Chip, Segmented, Card, Reveal, SwitchRow, Field, OptRow } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
+import { SubsCard, ChanPresets } from "engine.slint";
 
 export component OptionsScreen inherits Screen {
     callback pick-dest();
@@ -83,6 +84,8 @@ export component OptionsScreen inherits Screen {
             } }
         }
     }
+    Reveal { on: root.on; i: 4; SubsCard { } }
+    Reveal { on: root.on; i: 4; ChanPresets { } }
     Reveal { on: root.on; i: 5;
         VerticalLayout { spacing: Theme.s3;
             H2 { text: "FOLDER AND LOOK"; }

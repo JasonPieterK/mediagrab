@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //! MediaGrab: Slint window and glue to `mediagrab-core`.
 mod app;
+mod engine;
 mod opts;
 
 slint::include_modules!();
@@ -188,7 +189,7 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     let n = text
         .lines()
         .flat_map(|l| l.split_whitespace())
-        .filter(|w| a.add(w, mode, q.clone()))
+        .filter(|w| engine::route(a, w, mode, q.clone()))
         .count();
     if n > 0 && a.data.opts.preview {
         if let (Some(exe), Some(url)) = (
@@ -281,6 +282,7 @@ fn main() -> Result<(), slint::PlatformError> {
         last_clip: String::new(),
         share: None,
         toast_timer: Timer::default(),
+        eng: Default::default(),
     };
     opts::apply(&ui, &app.data);
     refresh_history(&ui, &app);
@@ -293,6 +295,7 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         st.set_page(p.clamp(0, 3));
     }
+    engine::init(&ui);
     st.set_version(env!("CARGO_PKG_VERSION").into());
     whats_new(&ui);
     st.on_check_update(|| app::check_app_update(false));

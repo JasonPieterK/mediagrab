@@ -1,0 +1,559 @@
+//! Glue for the download engine screens: schedule, playlist picker, resume, channel presets, subtitle options.
+use crate::app::{App, St};
+use crate::{opts, toast, with, CpRow, EngineState, MainWindow, PlRow, MODES};
+use mediagrab_core::cmd::{is_playlist, Mode};
+use mediagrab_core::engine::{self as ce, ChanPreset, Pending};
+use mediagrab_core::subs::{SubOpts, AUDIO_LANGS, SUB_LANGS};
+use mediagrab_core::{sched, store};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::SeqCst};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+#[derive(Default)]
+pub struct Eng {
+    /// Playlist items per URL, like "1,3-5".
+    pub items: HashMap<String, String>,
+    /// Output folder per URL, from a channel preset.
+    pub dest: HashMap<String, String>,
+    /// Queued URLs whose channel preset is not looked up yet. These do not start.
+    pub resolving: Vec<String>,
+    res_busy: bool,
+    picker: Option<(String, Mode, String)>,
+    /// The resume offer is open: do not overwrite the saved unfinished list.
+    prompt: bool,
+    /// Start time reached, waiting for the conditions.
+    due: bool,
+    last: Option<Instant>,
+    /// 0 never probed, 1 unmetered, 2 metered, 3 probe unavailable.
+    meter: Arc<AtomicU8>,
+    meter_busy: Arc<AtomicBool>,
+    meter_at: Option<Instant>,
+}
+
+fn pos(list: &[&str], v: &str) -> i32 {
+    list.iter().position(|x| *x == v).unwrap_or(0) as i32
+}
+
+pub fn apply_subs(ui: &MainWindow, s: &SubOpts) {
+    let e = ui.global::<EngineState>();
+    e.set_sub_lang(pos(&SUB_LANGS, &s.lang));
+    e.set_sub_burn(s.burn);
+    e.set_audio_lang(pos(&AUDIO_LANGS, &s.audio));
+}
+
+pub fn collect_subs(ui: &MainWindow) -> SubOpts {
+    let e = ui.global::<EngineState>();
+    SubOpts {
+        lang: SUB_LANGS[e.get_sub_lang().clamp(0, 9) as usize].into(),
+        burn: e.get_sub_burn(),
+        audio: AUDIO_LANGS[e.get_audio_lang().clamp(0, 8) as usize].into(),
+    }
+}
+
+fn save(a: &App) {
+    let _ = store::save(&a.dir, &a.data);
+}
+
+/// Burn embedded subtitles into finished MP4 files, off the UI thread.
+pub fn burn(exe: Option<String>, paths: Vec<String>) {
+    let Some(exe) = exe else { return };
+    std::thread::spawn(move || {
+        for p in paths {
+            mediagrab_core::subs::burn_in(&exe, &p);
+        }
+    });
+}
+
+/// Add one link. Playlists open the picker when playlist mode is on. False = not added.
+pub fn route(a: &mut App, url: &str, mode: Mode, q: String) -> bool {
+    let known = a
+        .entries
+        .iter()
+        .any(|e| e.url == url && e.st != St::Cancelled);
+    if !known
+        && url.starts_with("http")
+        && is_playlist(url)
+        && a.data.opts.playlist
+        && a.exe.is_some()
+        && a.eng.picker.is_none()
+    {
+        open_picker(a, url, mode, q);
+        return true;
+    }
+    a.add(url, mode, q)
+}
+
+/// Called by `App::add` for every new job.
+pub fn queued(a: &mut App, url: &str) {
+    if !a.data.chan_presets.is_empty() && a.exe.is_some() {
+        a.eng.resolving.push(url.into());
+    }
+}
+
+fn open_picker(a: &mut App, url: &str, mode: Mode, q: String) {
+    let (Some(exe), Some(ui)) = (a.exe.clone(), a.ui.upgrade()) else {
+        return;
+    };
+    a.eng.picker = Some((url.into(), mode, q));
+    let e = ui.global::<EngineState>();
+    e.set_pl_rows(ModelRc::default());
+    e.set_pl_busy(true);
+    e.set_pl_open(true);
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        let items = ce::fetch_playlist(&exe, &url);
+        let _ = slint::invoke_from_event_loop(move || {
+            with(|a| show_items(a, &url, items));
+        });
+    });
+}
+
+fn show_items(a: &mut App, url: &str, items: Vec<ce::PlItem>) {
+    if a.eng.picker.as_ref().map(|p| p.0.as_str()) != Some(url) {
+        return;
+    }
+    let Some(ui) = a.ui.upgrade() else { return };
+    let e = ui.global::<EngineState>();
+    if items.is_empty() {
+        // Could not read it: queue the whole link, like before the picker existed.
+        let Some((url, mode, q)) = a.eng.picker.take() else {
+            return;
+        };
+        e.set_pl_open(false);
+        a.add(&url, mode, q);
+        toast(a, "Could not read the playlist. Added the link as it is.");
+        return;
+    }
+    let rows: Vec<PlRow> = items
+        .into_iter()
+        .map(|i| PlRow {
+            title: i.title.into(),
+            dur: i.dur.into(),
+            on: true,
+        })
+        .collect();
+    e.set_pl_rows(ModelRc::new(VecModel::from(rows)));
+    e.set_pl_busy(false);
+    count_text(&e);
+}
+
+fn count_text(e: &EngineState) {
+    let m = e.get_pl_rows();
+    let on = m.iter().filter(|r| r.on).count();
+    e.set_pl_count(format!("{on} of {} selected", m.row_count()).into());
+}
+
+fn set_all(on: bool) -> impl Fn() {
+    move || {
+        with(|a| {
+            let Some(ui) = a.ui.upgrade() else { return };
+            let e = ui.global::<EngineState>();
+            let m = e.get_pl_rows();
+            for i in 0..m.row_count() {
+                if let Some(mut r) = m.row_data(i) {
+                    r.on = on;
+                    m.set_row_data(i, r);
+                }
+            }
+            count_text(&e);
+        });
+    }
+}
+
+fn confirm(a: &mut App) {
+    let Some(ui) = a.ui.upgrade() else { return };
+    let e = ui.global::<EngineState>();
+    let sel: Vec<bool> = e.get_pl_rows().iter().map(|r| r.on).collect();
+    if !sel.iter().any(|&x| x) {
+        return toast(a, "Tick at least one item.");
+    }
+    let Some((url, mode, q)) = a.eng.picker.take() else {
+        return;
+    };
+    e.set_pl_open(false);
+    // All ticked: no filter, so yt-dlp reads the live list.
+    if !sel.iter().all(|&x| x) {
+        a.eng.items.insert(url.clone(), ce::items_spec(&sel));
+    }
+    a.add(&url, mode, q);
+    toast(
+        a,
+        &format!("Added {} items.", sel.iter().filter(|&&x| x).count()),
+    );
+}
+
+fn cancel_picker(a: &mut App) {
+    a.eng.picker = None;
+    if let Some(ui) = a.ui.upgrade() {
+        ui.global::<EngineState>().set_pl_open(false);
+    }
+}
+
+fn sync_pending(a: &mut App) {
+    if a.eng.prompt {
+        return;
+    }
+    let cur: Vec<Pending> = a
+        .entries
+        .iter()
+        .filter(|e| matches!(e.st, St::Queued | St::Running))
+        .map(|e| Pending {
+            url: e.url.clone(),
+            mode: e.mode.as_str().into(),
+            quality: e.quality.clone(),
+            items: a.eng.items.get(&e.url).cloned().unwrap_or_default(),
+        })
+        .collect();
+    if cur != a.data.pending {
+        a.data.pending = cur;
+        save(a);
+    }
+}
+
+fn resume(a: &mut App) {
+    let list = std::mem::take(&mut a.data.pending);
+    a.eng.prompt = false;
+    for p in list {
+        if let Some(mode) = ce::mode_from_str(&p.mode) {
+            if !p.items.is_empty() {
+                a.eng.items.insert(p.url.clone(), p.items);
+            }
+            a.add(&p.url, mode, p.quality);
+        }
+    }
+    a.running = !a.entries.is_empty() && a.exe.is_some();
+    if let Some(ui) = a.ui.upgrade() {
+        ui.global::<EngineState>().set_resume_open(false);
+    }
+}
+
+fn dismiss_resume(a: &mut App) {
+    a.eng.prompt = false;
+    a.data.pending.clear();
+    save(a);
+    if let Some(ui) = a.ui.upgrade() {
+        ui.global::<EngineState>().set_resume_open(false);
+    }
+}
+
+fn resolve_next(a: &mut App) {
+    if a.eng.res_busy {
+        return;
+    }
+    let Some(url) = a.eng.resolving.first().cloned() else {
+        return;
+    };
+    let Some(exe) = a.exe.clone() else {
+        a.eng.resolving.clear();
+        return;
+    };
+    a.eng.res_busy = true;
+    std::thread::spawn(move || {
+        let r = ce::probe_channel(&exe, &url);
+        let _ = slint::invoke_from_event_loop(move || {
+            with(|a| {
+                a.eng.res_busy = false;
+                a.eng.resolving.retain(|u| *u != url);
+                if let Some((id, _)) = r {
+                    apply_preset(a, &url, &id);
+                }
+            });
+        });
+    });
+}
+
+fn apply_preset(a: &mut App, url: &str, id: &str) {
+    let Some(p) = a.data.chan_presets.iter().find(|p| p.id == id).cloned() else {
+        return;
+    };
+    let Some(mode) = ce::mode_from_str(&p.mode) else {
+        return;
+    };
+    if let Some(e) = a
+        .entries
+        .iter_mut()
+        .find(|e| e.url == url && e.st == St::Queued)
+    {
+        e.mode = mode;
+        e.quality = p.quality;
+        if !p.dest.is_empty() {
+            a.eng.dest.insert(url.into(), p.dest);
+        }
+        toast(a, &format!("Preset applied: {}", p.name));
+    }
+}
+
+fn show_presets(ui: &MainWindow, a: &App) {
+    let rows: Vec<CpRow> = a
+        .data
+        .chan_presets
+        .iter()
+        .map(|p| CpRow {
+            name: p.name.as_str().into(),
+            desc: format!(
+                "{} {}{}",
+                p.mode.to_uppercase(),
+                if p.quality.is_empty() {
+                    "best"
+                } else {
+                    &p.quality
+                },
+                if p.dest.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {}", p.dest)
+                }
+            )
+            .into(),
+        })
+        .collect();
+    ui.global::<EngineState>()
+        .set_cp_rows(ModelRc::new(VecModel::from(rows)));
+}
+
+fn save_channel_preset(w: slint::Weak<MainWindow>) {
+    let Some(ui) = w.upgrade() else { return };
+    let st = ui.global::<crate::AppState>();
+    let link = st
+        .get_link_text()
+        .split_whitespace()
+        .find(|x| x.starts_with("http"))
+        .map(String::from);
+    let (mode, q) = (
+        MODES[st.get_mode().clamp(0, 6) as usize],
+        opts::quality(st.get_mode(), st.get_quality()),
+    );
+    let dest = st.get_o_dest().to_string();
+    let dest = if dest == store::downloads_dir().display().to_string() {
+        String::new()
+    } else {
+        dest
+    };
+    let Some((url, exe)) = with(|a| {
+        (
+            link.or_else(|| a.entries.first().map(|e| e.url.clone())),
+            a.exe.clone(),
+        )
+    })
+    .and_then(|(u, e)| Some((u?, e?))) else {
+        return void(with(|a| {
+            toast(a, "Paste a link from the channel first, or queue one.")
+        }));
+    };
+    with(|a| toast(a, "Reading the channel..."));
+    std::thread::spawn(move || {
+        let r = ce::probe_channel(&exe, &url);
+        let _ = slint::invoke_from_event_loop(move || {
+            with(|a| {
+                let Some((id, name)) = r else {
+                    return toast(a, "Could not read the channel of that link.");
+                };
+                a.data.chan_presets.retain(|p| p.id != id);
+                a.data.chan_presets.insert(
+                    0,
+                    ChanPreset {
+                        id,
+                        name,
+                        mode: mode.as_str().into(),
+                        quality: q,
+                        dest,
+                    },
+                );
+                save(a);
+                if let Some(ui) = a.ui.upgrade() {
+                    show_presets(&ui, a);
+                }
+                toast(a, "Channel preset saved.");
+            });
+        });
+    });
+}
+
+fn void<T>(_: T) {}
+
+/// Run the schedule once a second: show the next start, start the queue when it is due.
+fn schedule(a: &mut App, e: &EngineState) {
+    let s = a.data.sched.clone();
+    e.set_sched_armed(s.armed);
+    if !s.armed {
+        return;
+    }
+    let Some(left) = sched::secs_until(sched::local_secs(), &s.time) else {
+        a.data.sched.armed = false;
+        return save(a);
+    };
+    if left == 0 {
+        a.eng.due = true;
+    }
+    if !a.eng.due {
+        e.set_sched_text(format!("Starts at {} (in {})", s.time, sched::until_text(left)).into());
+        return;
+    }
+    if s.unmetered_only {
+        probe_meter(a);
+    }
+    let meter = match a.eng.meter.load(SeqCst) {
+        0 => {
+            e.set_sched_text("Checking the connection...".into());
+            return;
+        }
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    };
+    if !sched::conditions_ok(&s, sched::idle_secs(), meter) {
+        e.set_sched_text(
+            format!(
+                "Waiting for {} to start",
+                if s.idle_only {
+                    "an idle PC"
+                } else {
+                    "an unmetered connection"
+                }
+            )
+            .into(),
+        );
+        return;
+    }
+    a.data.sched.armed = false;
+    a.eng.due = false;
+    save(a);
+    e.set_sched_armed(false);
+    if a.entries.is_empty() || a.exe.is_none() {
+        toast(a, "Scheduled start skipped: the queue is empty.");
+    } else {
+        a.running = true;
+        toast(a, "Scheduled start.");
+    }
+}
+
+/// Refresh the cost probe at most every minute. It starts PowerShell, so it runs on a thread.
+fn probe_meter(a: &mut App) {
+    let stale = a
+        .eng
+        .meter_at
+        .is_none_or(|t| t.elapsed() > Duration::from_secs(60));
+    if !stale || a.eng.meter_busy.swap(true, SeqCst) {
+        return;
+    }
+    a.eng.meter_at = Some(Instant::now());
+    let (m, busy) = (a.eng.meter.clone(), a.eng.meter_busy.clone());
+    std::thread::spawn(move || {
+        m.store(
+            match sched::unmetered() {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 3,
+            },
+            SeqCst,
+        );
+        busy.store(false, SeqCst);
+    });
+}
+
+/// Called from `App::tick` every 100 ms.
+pub fn tick(a: &mut App) {
+    let Some(ui) = a.ui.upgrade() else { return };
+    sync_pending(a);
+    resolve_next(a);
+    let now = Instant::now();
+    if a.eng
+        .last
+        .is_some_and(|t| now.duration_since(t) < Duration::from_secs(1))
+    {
+        return;
+    }
+    a.eng.last = Some(now);
+    schedule(a, &ui.global::<EngineState>());
+}
+
+pub fn init(ui: &MainWindow) {
+    let e = ui.global::<EngineState>();
+    with(|a| {
+        let s = &a.data.sched;
+        e.set_sched_time(s.time.as_str().into());
+        e.set_sched_idle(s.idle_only);
+        e.set_sched_wifi(s.unmetered_only);
+        e.set_sched_armed(s.armed);
+        if !a.data.pending.is_empty() {
+            e.set_resume_n(a.data.pending.len() as i32);
+            e.set_resume_open(true);
+            a.eng.prompt = true;
+        }
+        show_presets(ui, a);
+    });
+    e.on_sched_set({
+        let w = ui.as_weak();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            let e = ui.global::<EngineState>();
+            let Some(m) = sched::parse_hhmm(&e.get_sched_time()) else {
+                return void(with(|a| toast(a, "Use a time like 23:30.")));
+            };
+            with(|a| {
+                a.data.sched = sched::Schedule {
+                    armed: true,
+                    time: format!("{:02}:{:02}", m / 60, m % 60),
+                    idle_only: e.get_sched_idle(),
+                    unmetered_only: e.get_sched_wifi(),
+                };
+                a.eng.due = false;
+                save(a);
+                e.set_sched_time(a.data.sched.time.as_str().into());
+                schedule(a, &e);
+            });
+        }
+    });
+    e.on_sched_cancel({
+        let w = ui.as_weak();
+        move || {
+            with(|a| {
+                a.data.sched.armed = false;
+                a.eng.due = false;
+                save(a);
+                if let Some(ui) = w.upgrade() {
+                    ui.global::<EngineState>().set_sched_armed(false);
+                }
+            });
+        }
+    });
+    e.on_pl_toggle({
+        let w = ui.as_weak();
+        move |i| {
+            let Some(ui) = w.upgrade() else { return };
+            let e = ui.global::<EngineState>();
+            let m = e.get_pl_rows();
+            if let Some(mut r) = m.row_data(i as usize) {
+                r.on = !r.on;
+                m.set_row_data(i as usize, r);
+            }
+            count_text(&e);
+        }
+    });
+    e.on_pl_all(set_all(true));
+    e.on_pl_none(set_all(false));
+    e.on_pl_confirm(|| void(with(confirm)));
+    e.on_pl_cancel(|| void(with(cancel_picker)));
+    e.on_resume_go(|| void(with(resume)));
+    e.on_resume_dismiss(|| void(with(dismiss_resume)));
+    e.on_cp_save({
+        let w = ui.as_weak();
+        move || save_channel_preset(w.clone())
+    });
+    e.on_cp_delete({
+        let w = ui.as_weak();
+        move |i| {
+            with(|a| {
+                if (i as usize) < a.data.chan_presets.len() {
+                    a.data.chan_presets.remove(i as usize);
+                    save(a);
+                }
+                if let Some(ui) = w.upgrade() {
+                    show_presets(&ui, a);
+                }
+            });
+        }
+    });
+}

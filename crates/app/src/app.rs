@@ -4,7 +4,6 @@ use mediagrab_core::cmd::{is_playlist, Config, Mode};
 use mediagrab_core::job::{Job, Snapshot};
 use mediagrab_core::{store, system, ytdlp};
 use slint::{ComponentHandle, Model, VecModel};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
@@ -45,6 +44,7 @@ pub struct App {
     pub last_clip: String,
     pub share: Option<mediagrab_core::share::ShareServer>,
     pub toast_timer: slint::Timer,
+    pub eng: crate::engine::Eng,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -92,6 +92,7 @@ impl App {
             gone: None,
         });
         self.model.push(JobItem::default());
+        crate::engine::queued(self, url);
         true
     }
 
@@ -102,6 +103,7 @@ impl App {
         } else {
             o.dest.clone()
         };
+        let dest = self.eng.dest.get(&e.url).cloned().unwrap_or(dest);
         Config {
             opts: o.clone(),
             mode: e.mode,
@@ -110,7 +112,7 @@ impl App {
             archive: store::archive_path(&self.dir, e.mode.as_str())
                 .display()
                 .to_string(),
-            items: HashMap::new(),
+            items: self.eng.items.clone(),
         }
     }
 
@@ -176,7 +178,10 @@ impl App {
             let cap = self.data.opts.parallel.max(1) as usize;
             let busy = self.entries.iter().filter(|e| e.st == St::Running).count();
             let next: Vec<usize> = (0..self.entries.len())
-                .filter(|&i| self.entries[i].st == St::Queued)
+                .filter(|&i| {
+                    self.entries[i].st == St::Queued
+                        && !self.eng.resolving.contains(&self.entries[i].url)
+                })
                 .take(cap.saturating_sub(busy))
                 .collect();
             for i in next {
@@ -197,6 +202,7 @@ impl App {
                 }
             }
         }
+        crate::engine::tick(self);
         self.sync(&ui);
     }
 
@@ -216,6 +222,11 @@ impl App {
                 mode.as_str(),
                 playlists,
             );
+            if mode == Mode::Mp4 && self.data.opts.subs.burn && !self.data.opts.subs.lang.is_empty()
+            {
+                let paths = snap.files.iter().map(|f| f.path.clone()).collect();
+                crate::engine::burn(self.exe.clone(), paths);
+            }
             if self.data.opts.lyrics && mode.is_audio() {
                 let files = snap.files.clone();
                 std::thread::spawn(move || {

@@ -86,6 +86,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
     st.set_o_preview(o.preview);
     st.set_o_trim(o.trim.as_str().into());
     st.set_o_shutdown(o.shutdown);
+    crate::engine::apply_subs(ui, &o.subs);
     st.set_o_dest(
         if o.dest.is_empty() {
             store::downloads_dir().display().to_string()
@@ -151,6 +152,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         preview: st.get_o_preview(),
         trim: st.get_o_trim().to_string(),
         shutdown: st.get_o_shutdown(),
+        subs: crate::engine::collect_subs(ui),
     };
     d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
     let t = ui.global::<Theme>();
