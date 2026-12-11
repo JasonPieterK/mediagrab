@@ -5,8 +5,11 @@ set -euo pipefail
 YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
 YTDLP_SUMS_URL="https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 # LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
-FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-7.1.zip"
-FFMPEG_SUMS_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+# Pinned to one dated release. To update: pick a newer autobuild-* tag and its win64-lgpl asset name.
+FFMPEG_TAG="autobuild-2026-12-10-15-30"
+FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_TAG/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip"
+FFMPEG_SUMS_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_TAG/checksums.sha256"
+FFMPEG_PIN="$FFMPEG_TAG $(basename "$FFMPEG_URL")"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -20,7 +23,7 @@ verify() { # file sums_url name
     [ -n "$want" ] || { echo "No checksum entry for $3" >&2; exit 1; }
     echo "$want  $1" | sha256sum -c - || { echo "Checksum failed for $3" >&2; exit 1; }
   else
-    echo "Warning: no checksum file for $3. Not verified." >&2
+    echo "Cannot fetch checksum file for $3" >&2; exit 1
   fi
 }
 
@@ -36,11 +39,12 @@ if [ ! -f "$BIN/yt-dlp.exe" ]; then
   cp "$TMP/yt-dlp.exe" "$BIN/yt-dlp.exe"
 fi
 
-if [ ! -f "$BIN/ffmpeg.exe" ]; then
+if [ ! -f "$BIN/ffmpeg.exe" ] || [ "$(cat "$BIN/ffmpeg.version" 2>/dev/null)" != "$FFMPEG_PIN" ]; then
   echo "Download ffmpeg: $FFMPEG_URL"
   curl -fL "$FFMPEG_URL" -o "$TMP/ffmpeg.zip"
   verify "$TMP/ffmpeg.zip" "$FFMPEG_SUMS_URL" "$(basename "$FFMPEG_URL")"
   unzip -j -o "$TMP/ffmpeg.zip" '*/bin/ffmpeg.exe' -d "$BIN"
+  echo "$FFMPEG_PIN" > "$BIN/ffmpeg.version"
 fi
 
 echo "Build installer"

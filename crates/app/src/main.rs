@@ -12,7 +12,27 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, Vec
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::time::Duration;
+
+/// Id of the newest search or channel list. Older answers are dropped.
+static SEARCH_ID: AtomicU64 = AtomicU64::new(0);
+
+/// Dev hook value: read `name` only when MEDIAGRAB_DEV=1 is also set.
+pub fn dev_env(name: &str) -> Option<String> {
+    std::env::var("MEDIAGRAB_DEV")
+        .is_ok_and(|v| v == "1")
+        .then(|| std::env::var(name).ok())
+        .flatten()
+        .filter(|v| !v.is_empty())
+}
+
+/// Results list no longer shows a search: hide the pager and forget the query.
+fn reset_search(st: &AppState) {
+    st.set_search_q("".into());
+    st.set_search_page(1);
+    st.set_search_more(false);
+}
 
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
 
@@ -104,36 +124,51 @@ fn open(p: &Path) {
     let _ = std::process::Command::new(prog).arg(target).spawn();
 }
 
-/// Show "What's new" once after an update, then record this version as seen.
+/// Show release notes once after an update, then record this version as seen.
 fn whats_new(ui: &MainWindow) {
-    use mediagrab_core::update::{changelog_section, should_show_whats_new};
+    use mediagrab_core::update::{changelog_section, fmt_date, should_show_whats_new};
     let cur = env!("CARGO_PKG_VERSION");
-    // MEDIAGRAB_FORCE_WHATS_NEW=1: for screenshots only, leaves the saved state alone.
-    let force = std::env::var("MEDIAGRAB_FORCE_WHATS_NEW").is_ok_and(|v| v == "1");
+    // MEDIAGRAB_FORCE_WHATS_NEW=1 (with MEDIAGRAB_DEV=1): for screenshots only, leaves the saved state alone.
+    let force = dev_env("MEDIAGRAB_FORCE_WHATS_NEW").is_some_and(|v| v == "1");
     let show = with(|a| {
         let seen = Some(a.data.seen_version.as_str()).filter(|s| !s.is_empty());
-        let show = should_show_whats_new(seen, cur, !a.data.history.is_empty());
+        let show = !a.data.whats_new_off && should_show_whats_new(seen, cur, !a.data.history.is_empty());
         if !force && a.data.seen_version != cur {
             a.data.seen_version = cur.into();
             let _ = store::save(&a.dir, &a.data);
         }
         show
     });
-    let items = changelog_section(include_str!("../../../CHANGELOG.md"), cur);
-    if let (true, Some(items)) = (force || show == Some(true), items) {
+    let sec = changelog_section(include_str!("../../../CHANGELOG.md"), cur);
+    if let (true, Some(sec)) = (force || show == Some(true), sec) {
         let st = ui.global::<AppState>();
-        let v: Vec<SharedString> = items.iter().map(|s| s.as_str().into()).collect();
+        let v: Vec<WnItem> = sec
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, (fixed, text))| WnItem {
+                fixed: *fixed,
+                text: text.as_str().into(),
+                first: i == 0 || sec.items[i - 1].0 != *fixed,
+            })
+            .collect();
         st.set_wn_items(ModelRc::new(VecModel::from(v)));
+        st.set_wn_version(cur.into());
+        st.set_wn_date(sec.date.as_deref().map(fmt_date).unwrap_or_default().into());
         st.set_wn_open(true);
-        st.on_wn_releases(move || {
-            open_file(
-                &format!("https://github.com/JasonPieterK/mediagrab/releases/tag/v{cur}"),
-                false,
-            )
+        st.on_wn_issues(|| open_file("https://github.com/JasonPieterK/mediagrab/issues", false));
+        let w = ui.as_weak();
+        st.on_wn_close(move || {
+            let Some(ui) = w.upgrade() else { return };
+            if ui.global::<AppState>().get_wn_off() {
+                with(|a| {
+                    a.data.whats_new_off = true;
+                    let _ = store::save(&a.dir, &a.data);
+                });
+            }
         });
     }
 }
-
 /// Open a file with its default app, or select it in Explorer.
 fn open_file(p: &str, select: bool) {
     #[cfg(windows)]
@@ -185,17 +220,15 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
         MODES[st.get_mode().clamp(0, 6) as usize],
         opts::quality(st.get_mode(), st.get_quality()),
     );
-    let n = text
+    let added: Vec<&str> = text
         .lines()
         .flat_map(|l| l.split_whitespace())
         .filter(|w| a.add(w, mode, q.clone()))
-        .count();
+        .collect();
+    let n = added.len();
     if n > 0 && a.data.opts.preview {
-        if let (Some(exe), Some(url)) = (
-            a.exe.clone(),
-            text.split_whitespace().find(|w| is_playlist(w)),
-        ) {
-            let url = url.to_string();
+        if let (Some(exe), Some(url)) = (a.exe.clone(), added.iter().find(|w| is_playlist(w))) {
+            let url = url.trim().to_string();
             std::thread::spawn(move || {
                 let t = ytdlp::playlist_titles(&exe, &url);
                 let msg = format!(
@@ -212,8 +245,22 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     n
 }
 
-fn read_list(p: &Path) -> String {
-    std::fs::read_to_string(p).unwrap_or_default()
+const LIST_MAX: u64 = 1 << 20;
+
+/// Text of a link list file. None when it is not a .txt and over 1 MB, or unreadable.
+fn read_list(p: &Path) -> Option<String> {
+    use std::io::Read;
+    let txt = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt"));
+    if !txt && !std::fs::metadata(p).is_ok_and(|m| m.len() <= LIST_MAX) {
+        return None;
+    }
+    let mut buf = Vec::new();
+    std::fs::File::open(p)
+        .ok()?
+        .take(LIST_MAX)
+        .read_to_end(&mut buf)
+        .ok()?;
+    Some(String::from_utf8_lossy(&buf).into_owned())
 }
 
 fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
@@ -225,6 +272,10 @@ fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
         return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(());
     };
     let st = ui.global::<AppState>();
+    if st.get_search_busy() {
+        return;
+    }
+    let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
     st.set_status("Searching...".into());
     st.set_search_q(q.as_str().into());
     st.set_search_busy(true);
@@ -233,6 +284,18 @@ fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
         let rows = ytdlp::search(&exe, &q, page as u32);
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = w.upgrade() else { return };
+            let st = ui.global::<AppState>();
+            if SEARCH_ID.load(SeqCst) != id {
+                return;
+            }
+            st.set_search_busy(false);
+            if rows.is_empty() && page > 1 {
+                // Keep the page the user sees; there is nothing after it.
+                st.set_status("".into());
+                st.set_search_more(false);
+                with(|a| toast(a, "No more results."));
+                return;
+            }
             let items: Vec<ResultItem> = rows
                 .iter()
                 .map(|r| ResultItem {
@@ -245,13 +308,11 @@ fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
                 })
                 .collect();
             with(|a| a.results = rows.iter().map(|r| r.url.clone()).collect());
-            let st = ui.global::<AppState>();
             st.set_status(if items.is_empty() { "No results." } else { "" }.into());
             if items.is_empty() {
                 with(|a| toast(a, "No results."));
             }
             st.set_sel(-1);
-            st.set_search_busy(false);
             st.set_search_page(page);
             st.set_search_more(items.len() as u32 >= ytdlp::PAGE);
             st.set_results(ModelRc::new(VecModel::from(items)));
@@ -277,6 +338,7 @@ fn main() -> Result<(), slint::PlatformError> {
         entries: vec![],
         model,
         running: false,
+        done_ok: false,
         results: vec![],
         last_clip: String::new(),
         share: None,
@@ -361,6 +423,7 @@ fn main() -> Result<(), slint::PlatformError> {
             });
             ui.global::<AppState>().set_sel(-1);
             ui.global::<AppState>().set_results(ModelRc::default());
+            reset_search(&ui.global::<AppState>());
         }
     });
     st.on_paste({
@@ -386,6 +449,10 @@ fn main() -> Result<(), slint::PlatformError> {
                 let text = read_list(&p);
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
+                    let Some(text) = text else {
+                        with(|a| toast(a, "Not a list file"));
+                        return;
+                    };
                     let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
                     ui.global::<AppState>()
                         .set_status(format!("Added {n} from file").into());
@@ -415,13 +482,23 @@ fn main() -> Result<(), slint::PlatformError> {
         move |d| {
             let Some(ui) = w.upgrade() else { return };
             let mut text = d.plain_text().map(|s| s.to_string()).unwrap_or_default();
+            let mut bad = false;
             if let Ok(files) = d.file_paths() {
                 for f in files {
-                    text.push('\n');
-                    text.push_str(&read_list(f));
+                    match read_list(f) {
+                        Some(t) => {
+                            text.push('\n');
+                            text.push_str(&t);
+                        }
+                        None => bad = true,
+                    }
                 }
             }
             let n = with(|a| add_lines(a, &ui, &text)).unwrap_or(0);
+            if bad && n == 0 {
+                with(|a| toast(a, "Not a list file"));
+                return;
+            }
             ui.global::<AppState>()
                 .set_status(format!("Added {n} from drop").into());
         }
@@ -598,7 +675,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(ui) = w.upgrade() else { return };
             let text = ui.global::<AppState>().get_link_text().trim().to_string();
             let (exe, chans) = with(|a| {
-                if text.starts_with("http")
+                if ytdlp::is_web_url(&text)
                     && !a.data.channels.iter().any(|c| c.as_str() == Some(&text))
                 {
                     a.data.channels.push(text.clone().into());
@@ -615,7 +692,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 )
             })
             .unwrap_or_default();
-            if text.starts_with("http") {
+            if ytdlp::is_web_url(&text) {
                 ui.global::<AppState>().set_link_text("".into());
                 return;
             }
@@ -630,6 +707,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.global::<AppState>()
                 .set_status(format!("Checking {} channels...", chans.len()).into());
             let w = w.clone();
+            let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
             std::thread::spawn(move || {
                 let items: Vec<_> = chans
                     .iter()
@@ -637,6 +715,9 @@ fn main() -> Result<(), slint::PlatformError> {
                     .collect();
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
+                    if SEARCH_ID.load(SeqCst) != id {
+                        return;
+                    }
                     let rows: Vec<ResultItem> = items
                         .iter()
                         .map(|i| ResultItem {
@@ -656,6 +737,8 @@ fn main() -> Result<(), slint::PlatformError> {
                         .into(),
                     );
                     st.set_sel(-1);
+                    st.set_search_busy(false);
+                    reset_search(&st);
                     st.set_results(ModelRc::new(VecModel::from(rows)));
                 });
             });
@@ -668,14 +751,22 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let clip = Timer::default();
     let wc = ui.as_weak();
+    let was_on = std::cell::Cell::new(false);
     clip.start(TimerMode::Repeated, Duration::from_secs(1), move || {
         let Some(ui) = wc.upgrade() else { return };
-        if !ui.global::<AppState>().get_clip_watch() {
+        let on = ui.global::<AppState>().get_clip_watch();
+        let just_on = on && !was_on.replace(on);
+        if !on {
             return;
         }
         let Ok(t) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) else {
             return;
         };
+        if just_on {
+            // The link already copied when the watch is switched on is not a new copy.
+            with(|a| a.last_clip = t);
+            return;
+        }
         with(|a| {
             if t != a.last_clip && t.trim().starts_with("http") {
                 a.last_clip = t.clone();

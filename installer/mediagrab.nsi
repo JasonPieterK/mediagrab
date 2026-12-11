@@ -26,7 +26,12 @@ InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 BrandingText "${APPNAME} ${VERSION}"
-VIProductVersion "${VERSION}.0"
+; VIProductVersion needs digits only: strip any -suffix (0.3.0-rc1 -> 0.3.0).
+!searchparse /noerrors "${VERSION}" "" VER_NUM "-"
+!ifndef VER_NUM
+  !define VER_NUM "${VERSION}"
+!endif
+VIProductVersion "${VER_NUM}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
@@ -71,11 +76,42 @@ UninstPage custom un.DataPage un.DataPageLeave
   !error "dist\bin\ffmpeg.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
 !endif
 
-Section "Install"
-  ; Close a running copy so the self-update (/S) can replace the exe.
-  nsExec::Exec 'taskkill /IM mediagrab.exe /F'
+Var Fresh
+
+; Ask the app to close, then end it and its children. Same code for install and uninstall.
+!macro StopAppFn UN
+Function ${UN}StopApp
+  nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq mediagrab.exe" | find /I "mediagrab.exe"'
+  Pop $0
+  ${If} $0 == 0
+    ${IfNot} ${Silent}
+      MessageBox MB_YESNO|MB_ICONQUESTION "${APPNAME} is running. Close it and continue?" IDYES stop_ok
+      Abort
+      stop_ok:
+    ${EndIf}
+    ; No /F first: lets the app close itself.
+    nsExec::Exec 'taskkill /IM mediagrab.exe'
+    Pop $0
+    Sleep 3000
+    nsExec::Exec 'taskkill /F /T /IM mediagrab.exe'
+    Pop $0
+  ${EndIf}
+  ; Children (also orphans) from this install folder only. Other yt-dlp or ffmpeg copies stay alive.
+  nsExec::Exec 'powershell -NoProfile -Command "Get-Process yt-dlp,ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like \"$INSTDIR\*\" } | Stop-Process -Force"'
   Pop $0
   Sleep 500
+FunctionEnd
+!macroend
+!insertmacro StopAppFn ""
+!insertmacro StopAppFn "un."
+
+Section "Install"
+  ; Close a running copy and its yt-dlp/ffmpeg children so files can be replaced.
+  Call StopApp
+  ; Desktop shortcut only on a fresh install, so updates keep a shortcut the user removed.
+  StrCpy $Fresh 1
+  IfFileExists "$INSTDIR\mediagrab.exe" 0 +2
+    StrCpy $Fresh 0
   SetOutPath "$INSTDIR"
   ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
   ; So all three files go in the same folder.
@@ -95,7 +131,9 @@ Section "Install"
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\mediagrab.exe" "" "$INSTDIR\icon.ico"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\mediagrab.exe" "" "$INSTDIR\icon.ico"
+  ${If} $Fresh == 1
+    CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\mediagrab.exe" "" "$INSTDIR\icon.ico"
+  ${EndIf}
 
   WriteRegStr HKCU "Software\${APPNAME}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
@@ -117,6 +155,7 @@ Var DelData
 Var DelDataBox
 
 Function un.DataPage
+  !insertmacro MUI_HEADER_TEXT "Your data" "Choose whether to keep your settings and history."
   nsDialogs::Create 1018
   Pop $0
   ${NSD_CreateLabel} 0 0 100% 24u "Your settings and history are in %APPDATA%\yt_grab. They stay by default."
@@ -130,22 +169,23 @@ Function un.DataPageLeave
 FunctionEnd
 
 Section "Uninstall"
-  Delete "$INSTDIR\mediagrab.exe"
-  Delete "$INSTDIR\yt-dlp.exe"
-  Delete "$INSTDIR\ffmpeg.exe"
-  Delete "$INSTDIR\icon.ico"
-  Delete "$INSTDIR\licenses\MIT.txt"
-  Delete "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
-  Delete "$INSTDIR\licenses\ffmpeg-LGPL-3.0.txt"
-  Delete "$INSTDIR\licenses\ffmpeg-GPL-3.0.txt"
-  Delete "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
-  RMDir "$INSTDIR\licenses"
-  Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
-  Delete "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
-  RMDir "$SMPROGRAMS\${APPNAME}"
-  Delete "$DESKTOP\${APPNAME}.lnk"
+  Call un.StopApp
+  Delete /REBOOTOK "$INSTDIR\mediagrab.exe"
+  Delete /REBOOTOK "$INSTDIR\yt-dlp.exe"
+  Delete /REBOOTOK "$INSTDIR\ffmpeg.exe"
+  Delete /REBOOTOK "$INSTDIR\icon.ico"
+  Delete /REBOOTOK "$INSTDIR\licenses\MIT.txt"
+  Delete /REBOOTOK "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
+  Delete /REBOOTOK "$INSTDIR\licenses\ffmpeg-LGPL-3.0.txt"
+  Delete /REBOOTOK "$INSTDIR\licenses\ffmpeg-GPL-3.0.txt"
+  Delete /REBOOTOK "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
+  RMDir /REBOOTOK "$INSTDIR\licenses"
+  Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
+  RMDir /REBOOTOK "$INSTDIR"
+  Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
+  Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
+  RMDir /REBOOTOK "$SMPROGRAMS\${APPNAME}"
+  Delete /REBOOTOK "$DESKTOP\${APPNAME}.lnk"
   DeleteRegKey HKCU "${UNINSTKEY}"
   DeleteRegKey HKCU "Software\${APPNAME}"
   ${If} $DelData == ${BST_CHECKED}

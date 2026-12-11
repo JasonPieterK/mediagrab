@@ -1,7 +1,9 @@
 # Capture site screenshots from demo data. Never points the app at the real data folder.
 param(
     [string]$Exe = "target\release\mediagrab.exe",
-    [string]$Out = "site\assets"
+    [string]$Out = "site\assets",
+    # Capture only the download screen in this theme (dark, light, mocha, ocean, matcha).
+    [string]$Theme
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
@@ -35,6 +37,7 @@ $shots = @(
     @("history-dark", "dark", 3), @("history-light", "light", 3),
     @("options-dark", "dark", 1), @("queue-dark", "dark", 2)
 )
+if ($Theme) { $shots = @(, @("download-$Theme", $Theme.ToLower(), 0)) }
 
 foreach ($s in $shots) {
     $name = $s[0]; $theme = $s[1]; $page = $s[2]

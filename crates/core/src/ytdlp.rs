@@ -122,11 +122,16 @@ pub fn parse_search(out: &str) -> Vec<SearchRow> {
 
 /// 1234567 -> "1.2M views".
 pub fn views_text(n: u64) -> String {
-    let short = match n {
-        0..=999 => n.to_string(),
-        1_000..=999_999 => format!("{:.1}K", n as f64 / 1e3),
-        1_000_000..=999_999_999 => format!("{:.1}M", n as f64 / 1e6),
-        _ => format!("{:.1}B", n as f64 / 1e9),
+    let short = if n < 1000 {
+        n.to_string()
+    } else {
+        // Pick the unit after rounding, so 999_999 is "1M", not "1000K".
+        let (mut v, mut i) = (n as f64 / 1e3, 0);
+        while i < 2 && (v * 10.0).round() / 10.0 >= 1000.0 {
+            v /= 1e3;
+            i += 1;
+        }
+        format!("{v:.1}{}", ["K", "M", "B"][i])
     };
     format!("{} views", short.replace(".0", ""))
 }
@@ -164,6 +169,7 @@ pub fn search_args(query: &str, page: u32) -> Vec<String> {
         format!("{}-{}", (page - 1) * PAGE + 1, page * PAGE),
         "--print".into(),
         "%(id)s\t%(duration_string)s\t%(channel)s\t%(uploader)s\t%(view_count)s\t%(title)s".into(),
+        "--".into(),
         format!("ytsearch{}:{query}", page * PAGE),
     ]
 }
@@ -181,6 +187,7 @@ pub fn meta(exe: &str, url: &str) -> Option<Meta> {
             "--skip-download",
             "--print",
             "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(duration_string)s",
+            "--",
             url,
         ],
         45,
@@ -195,6 +202,7 @@ pub fn playlist_titles(exe: &str, url: &str) -> Vec<String> {
             "--yes-playlist",
             "--print",
             "%(playlist_index)s\t%(title)s",
+            "--",
             url,
         ],
         90,
@@ -204,7 +212,17 @@ pub fn playlist_titles(exe: &str, url: &str) -> Vec<String> {
     .collect()
 }
 
+/// True for http and https links only.
+pub fn is_web_url(url: &str) -> bool {
+    let low = url.trim().to_ascii_lowercase();
+    low.starts_with("https://") || low.starts_with("http://")
+}
+
 pub fn channel_latest(exe: &str, url: &str, count: u32) -> Vec<Item> {
+    // Channels come back from data.json, which anyone can edit.
+    if !is_web_url(url) {
+        return vec![];
+    }
     let n = count.to_string();
     parse_items(&run(
         exe,
@@ -214,6 +232,7 @@ pub fn channel_latest(exe: &str, url: &str, count: u32) -> Vec<Item> {
             &n,
             "--print",
             "%(id)s\t%(title)s",
+            "--",
             url,
         ],
         90,
@@ -282,7 +301,7 @@ mod tests {
     fn search_args_page() {
         let a = search_args("lofi", 2);
         assert_eq!(a[2], "9-16");
-        assert_eq!(a[5], "ytsearch16:lofi");
+        assert_eq!(a[6], "ytsearch16:lofi");
         assert_eq!(search_args("x", 1)[2], "1-8");
     }
 
@@ -296,6 +315,10 @@ mod tests {
         assert_eq!(views_text(1_234_567), "1.2M views");
         assert_eq!(views_text(2_000), "2K views");
         assert_eq!(views_text(12), "12 views");
+        assert_eq!(views_text(999_999), "1M views");
+        assert_eq!(views_text(999_949), "999.9K views");
+        assert_eq!(views_text(999_999_999), "1B views");
+        assert!(is_web_url("HTTPS://x") && !is_web_url("-x") && !is_web_url("file:///c"));
     }
     #[test]
     fn parsers() {

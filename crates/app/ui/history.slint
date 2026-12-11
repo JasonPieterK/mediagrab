@@ -68,7 +68,7 @@ export component HistoryScreen inherits Screen {
                         VerticalLayout { width: 64px; alignment: center; Pill { text: h.fmt; kind: h.fmt == "MP3" || h.fmt == "MP4" ? "blue" : "gray"; width: 52px; } }
                         Text { text: h.date; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
                         Text { text: h.size; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
-                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
+                        VerticalLayout { width: 28px; alignment: center; IconButton { icon: "folder-open"; tip: "Show in folder"; tip-left: true; lit: rta.has-hover; clicked => { AppState.open-path(h.path); } } }
                     }
                 } }
             } }

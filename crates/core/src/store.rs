@@ -61,6 +61,8 @@ pub struct Data {
     pub stats: Stats,
     /// Last version that showed "What's new". Empty = never.
     pub seen_version: String,
+    /// User turned off the release notes dialog.
+    pub whats_new_off: bool,
     /// Unknown keys stay in the file.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -78,6 +80,7 @@ impl Default for Data {
             opts: Opts::default(),
             stats: Stats::default(),
             seen_version: String::new(),
+            whats_new_off: false,
             extra: Map::new(),
         }
     }
@@ -108,12 +111,71 @@ pub fn downloads_dir() -> PathBuf {
         .join("Downloads")
 }
 
-/// Missing or bad file gives defaults.
+/// Overlay `v` on the defaults of `T` key by key. A bad key keeps its default.
+fn lenient_obj<T: Default + Serialize + serde::de::DeserializeOwned>(v: Value) -> T {
+    let Ok(Value::Object(mut base)) = serde_json::to_value(T::default()) else {
+        return T::default();
+    };
+    if let Value::Object(m) = v {
+        for (k, x) in m {
+            let old = base.insert(k.clone(), x);
+            if serde_json::from_value::<T>(Value::Object(base.clone())).is_err() {
+                match old {
+                    Some(o) => base.insert(k, o),
+                    None => base.remove(&k),
+                };
+            }
+        }
+    }
+    serde_json::from_value(Value::Object(base)).unwrap_or_default()
+}
+
+fn field_or<T: serde::de::DeserializeOwned>(m: &mut Map<String, Value>, k: &str, out: &mut T) {
+    if let Some(x) = m.remove(k).and_then(|v| serde_json::from_value(v).ok()) {
+        *out = x;
+    }
+}
+
+/// Read each field on its own, so one wrong type does not wipe the rest.
+pub fn parse_lenient(text: &str) -> Option<Data> {
+    let Value::Object(mut m) = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()? else {
+        return None;
+    };
+    let mut d = Data::default();
+    field_or(&mut m, "theme", &mut d.theme);
+    field_or(&mut m, "chime", &mut d.chime);
+    field_or(&mut m, "presets", &mut d.presets);
+    field_or(&mut m, "channels", &mut d.channels);
+    field_or(&mut m, "badges", &mut d.badges);
+    field_or(&mut m, "seen_version", &mut d.seen_version);
+    field_or(&mut m, "whats_new_off", &mut d.whats_new_off);
+    if let Some(Value::Array(a)) = m.remove("history") {
+        d.history = a.into_iter().filter_map(lenient_entry).collect();
+    }
+    if let Some(v) = m.remove("opts") {
+        d.opts = lenient_obj(v);
+    }
+    if let Some(v) = m.remove("stats") {
+        d.stats = lenient_obj(v);
+    }
+    d.extra = m;
+    Some(d)
+}
+
+fn lenient_entry(v: Value) -> Option<Entry> {
+    matches!(v, Value::Object(_)).then(|| lenient_obj(v))
+}
+
+/// Missing file gives defaults. A file that does not parse is copied to `data.json.bad` first.
 pub fn load(dir: &Path) -> Data {
-    std::fs::read_to_string(dir.join("data.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
-        .unwrap_or_default()
+    let p = dir.join("data.json");
+    let Ok(bytes) = std::fs::read(&p) else {
+        return Data::default();
+    };
+    parse_lenient(&String::from_utf8_lossy(&bytes)).unwrap_or_else(|| {
+        let _ = std::fs::copy(&p, dir.join("data.json.bad"));
+        Data::default()
+    })
 }
 
 /// `trim` and `shutdown` are session only. Python used indent 1.
@@ -131,7 +193,10 @@ pub fn save(dir: &Path, data: &Data) -> std::io::Result<()> {
     let mut ser = serde_json::Serializer::with_formatter(&mut buf, fmt);
     v.serialize(&mut ser).map_err(std::io::Error::other)?;
     std::fs::create_dir_all(dir)?;
-    std::fs::write(dir.join("data.json"), buf)
+    // Write beside, then rename: a crash mid-write cannot cut data.json.
+    let tmp = dir.join("data.json.tmp");
+    std::fs::write(&tmp, buf)?;
+    std::fs::rename(&tmp, dir.join("data.json"))
 }
 
 pub fn archive_path(dir: &Path, mode: &str) -> PathBuf {
@@ -288,6 +353,29 @@ mod tests {
         assert_eq!(back.history, data.history);
         assert_eq!(back.extra.get("foo"), Some(&Value::from(1)));
         assert_eq!(load(&tmp("none")), Data::default());
+    }
+    #[test]
+    fn bad_field_keeps_the_rest() {
+        let t = r#"{"theme":null,"chime":"bell","opts":{"parallel":"x","dedupe":false},"history":[{"title":"a","size":"big"},5,{"title":"b"}],"stats":{"files":4}}"#;
+        let d = parse_lenient(t).unwrap();
+        assert_eq!((d.theme.as_str(), d.chime.as_str()), ("dark", "bell"));
+        assert_eq!(d.opts.parallel, Opts::default().parallel);
+        assert!(!d.opts.dedupe);
+        assert_eq!(d.history.len(), 2);
+        assert_eq!(d.history[0].title, "a");
+        assert_eq!(d.stats.files, 4);
+        assert!(parse_lenient("not json").is_none());
+    }
+    #[test]
+    fn bad_file_is_kept_and_save_is_atomic() {
+        let d = tmp("bad");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("data.json"), "{oops").unwrap();
+        assert_eq!(load(&d), Data::default());
+        assert_eq!(std::fs::read_to_string(d.join("data.json.bad")).unwrap(), "{oops");
+        save(&d, &Data::default()).unwrap();
+        assert!(!d.join("data.json.tmp").exists());
+        assert!(parse_lenient(&std::fs::read_to_string(d.join("data.json")).unwrap()).is_some());
     }
     #[test]
     fn record_counts() {

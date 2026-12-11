@@ -278,6 +278,8 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
     if let Some(items) = cfg.items.get(url).filter(|s| !s.is_empty()) {
         add(&["--playlist-items", items]);
     }
+    // "--" ends options, so a URL that starts with "-" stays a URL.
+    c.push("--".into());
     c.push(url.to_string());
     c
 }

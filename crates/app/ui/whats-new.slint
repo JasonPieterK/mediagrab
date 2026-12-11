@@ -1,47 +1,131 @@
-// "What's new" overlay, shown once after an update.
+// Release notes overlay, shown once after an update.
 import { Theme } from "theme.slint";
-import { Button } from "components.slint";
+import { Button, IconButton, Icon, Focus } from "components.slint";
 import { AppState } from "state.slint";
 
 export component WhatsNew inherits Rectangle {
+    // Fires after close so the window can put focus back on its content.
+    callback closed();
+    // Tab order inside the dialog: link, close icon, checkbox, Close button.
+    private property <int> tab-i: -1;
+    function close() { AppState.wn-open = false; AppState.wn-close(); root.closed(); }
+    function step(d: int) {
+        tab-i = mod(tab-i + d + 4, 4);
+        if tab-i == 0 { lf.focus(); } else if tab-i == 1 { xb.grab(); } else if tab-i == 2 { cf.focus(); } else { cb.grab(); }
+    }
     visible: self.opacity > 0;
     opacity: AppState.wn-open ? 1 : 0;
     animate opacity { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
     background: #00000080;
-    TouchArea { clicked => { AppState.wn-open = false; } }
+    TouchArea { clicked => { root.close(); } }
+    changed visible => { if self.visible { tab-i = -1; fs.focus(); } }
+    // The card sits inside the scope, so Tab and Esc from any control inside bubble up here.
     fs := FocusScope {
-        key-pressed(e) => {
-            if e.text == Key.Escape { AppState.wn-open = false; return accept; }
-            reject
-        }
-    }
-    changed visible => { if self.visible { fs.focus(); } }
+      enabled: AppState.wn-open;
+      capture-key-pressed(e) => {
+          if e.text == Key.Tab { root.step(1); return accept; }
+          if e.text == Key.Backtab { root.step(-1); return accept; }
+          reject
+      }
+      key-pressed(e) => {
+          if e.text == Key.Escape { root.close(); return accept; }
+          reject
+      }
     card := Rectangle {
-        width: 380px; height: lay.preferred-height;
-        background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
+        width: min(620px, root.width - 2 * Theme.s5); height: min(lay.preferred-height, root.height - 160px);
+        background: Theme.bg; border-radius: Theme.r3 + 2px; border-width: 1px; border-color: Theme.line;
         accessible-role: groupbox;
-        accessible-label: "What's new in v" + AppState.version;
+        accessible-label: "Release notes";
         // Swallow clicks so only the backdrop closes the dialog.
         TouchArea { }
         lay := VerticalLayout {
-            padding: Theme.s5; spacing: Theme.s3;
-            Text { text: "What's new in v" + AppState.version; color: Theme.text; font-size: 18px; font-weight: 700; }
-            for item in AppState.wn-items: HorizontalLayout {
-                spacing: Theme.s2;
-                Text { text: "•"; color: Theme.acc; vertical-alignment: top; }
-                Text { text: item; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            padding: Theme.s5; spacing: Theme.s4;
+            VerticalLayout {
+                spacing: Theme.s1;
+                HorizontalLayout {
+                    Text { text: "Release notes"; color: Theme.text; font-size: 22px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+                    xb := IconButton { icon: "x"; tip: "Close"; clicked => { root.close(); } }
+                }
+                HorizontalLayout {
+                    Text {
+                        text: "Report a bug or request a feature"; color: Theme.link;
+                        accessible-role: button; accessible-label: self.text;
+                        accessible-action-default => { AppState.wn-issues(); }
+                        lf := Focus { radius: Theme.r1; act => { AppState.wn-issues(); } }
+                        lta := TouchArea { mouse-cursor: pointer; clicked => { AppState.wn-issues(); } }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
             }
             HorizontalLayout {
-                spacing: Theme.s3; padding-top: Theme.s2;
-                link := Text {
-                    text: "See all changes"; color: lta.has-hover ? Theme.acc-hover : Theme.acc; vertical-alignment: center;
-                    accessible-role: button; accessible-label: "See all changes";
-                    accessible-action-default => { AppState.wn-releases(); }
-                    lta := TouchArea { mouse-cursor: pointer; clicked => { AppState.wn-releases(); } }
+                spacing: Theme.s2;
+                Text { text: "Version " + AppState.wn-version; color: Theme.text; font-weight: 700; }
+                Text { text: AppState.wn-date; color: Theme.gray; horizontal-stretch: 1; }
+            }
+            Flickable {
+              preferred-height: items.preferred-height; min-height: 80px;
+              items := VerticalLayout {
+                width: parent.width;
+                for item[i] in AppState.wn-items: HorizontalLayout {
+                    spacing: Theme.s3;
+                    Rectangle {
+                        width: 64px;
+                        if item.first: Rectangle {
+                            x: 0; y: 0; height: 22px; width: chip.preferred-width + 2 * Theme.s2;
+                            border-radius: Theme.r1;
+                            background: item.fixed ? Theme.amber-b : Theme.blue-b;
+                            chip := Text {
+                                text: item.fixed ? "Fixed" : "New"; font-size: Theme.fs-small; font-weight: 600;
+                                color: item.fixed ? Theme.amber-f : Theme.acc-t;
+                            }
+                        }
+                    }
+                    // Dot per row; the line links it to the next row's dot.
+                    Rectangle {
+                        width: 10px;
+                        if i < AppState.wn-items.length - 1: Rectangle {
+                            x: 4px; y: 11px; width: 2px; height: parent.height - 11px; background: Theme.line;
+                        }
+                        Rectangle {
+                            x: 1px; y: 7px; width: 8px; height: 8px; border-radius: 4px;
+                            background: item.fixed ? Theme.amber-f : Theme.acc;
+                        }
+                    }
+                    Text {
+                        text: item.text; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1;
+                        // Bottom padding sits inside the row, so the timeline line stays unbroken.
+                        height: self.preferred-height + Theme.s3;
+                        vertical-alignment: top;
+                    }
+                }
+              }
+            }
+            HorizontalLayout {
+                spacing: Theme.s3;
+                box := Rectangle {
+                    accessible-role: checkbox; accessible-label: "Don't show again";
+                    accessible-checkable: true; accessible-checked: AppState.wn-off;
+                    accessible-action-default => { AppState.wn-off = !AppState.wn-off; }
+                    HorizontalLayout {
+                        spacing: Theme.s2; alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 16px; height: 16px; border-radius: Theme.r1; border-width: 1px;
+                                border-color: AppState.wn-off ? Theme.acc : Theme.gray;
+                                background: AppState.wn-off ? Theme.acc : transparent;
+                                if AppState.wn-off: Icon { name: "check"; tint: Theme.on-acc; size: 12px; }
+                            }
+                        }
+                        Text { text: "Don't show again"; color: Theme.text; vertical-alignment: center; }
+                    }
+                    cf := Focus { radius: Theme.r1; act => { AppState.wn-off = !AppState.wn-off; } }
+                    TouchArea { mouse-cursor: pointer; clicked => { AppState.wn-off = !AppState.wn-off; } }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                Button { text: "Got it"; primary: true; clicked => { AppState.wn-open = false; } }
+                cb := Button { text: "Close"; primary: true; clicked => { root.close(); } }
             }
         }
+    }
     }
 }

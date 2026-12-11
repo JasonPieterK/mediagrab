@@ -21,14 +21,14 @@ export component OptionsScreen inherits Screen {
     Reveal { on: root.on; i: 1;
         Card { VerticalLayout {
             OptRow { icon: "scissors"; title: "Trim"; sub: "Download only 1:05 to 2:30";
-                Field { width: 140px; placeholder: "1:05-2:30"; text <=> AppState.o-trim; edited => { AppState.opts-changed(); } } }
+                Field { width: 140px; label: "Trim"; placeholder: "1:05-2:30"; text <=> AppState.o-trim; edited => { AppState.opts-changed(); } } }
             SwitchRow { icon: "playlist"; title: "Playlist"; sub: "Download the full list, not one item"; checked <=> AppState.o-playlist; toggled => { AppState.opts-changed(); } }
             SwitchRow { icon: "subtitles"; title: "Read titles first"; sub: "Show playlist titles before the download"; checked <=> AppState.o-preview; toggled => { AppState.opts-changed(); } }
             OptRow { icon: "speedometer"; title: "Parallel downloads"; sub: "Jobs that run at once";
                 HorizontalLayout { spacing: Theme.s2;
-                    IconButton { icon: "caret-down"; clicked => { AppState.o-parallel = Math.max(1, AppState.o-parallel - 1); AppState.opts-changed(); } }
+                    IconButton { icon: "caret-down"; tip: "Fewer"; clicked => { AppState.o-parallel = Math.max(1, AppState.o-parallel - 1); AppState.opts-changed(); } }
                     Text { text: AppState.o-parallel; color: Theme.text; font-size: Theme.fs; font-weight: 600; width: 28px; horizontal-alignment: center; vertical-alignment: center; }
-                    IconButton { icon: "plus"; clicked => { AppState.o-parallel = Math.min(8, AppState.o-parallel + 1); AppState.opts-changed(); } }
+                    IconButton { icon: "plus"; tip: "More"; clicked => { AppState.o-parallel = Math.min(8, AppState.o-parallel + 1); AppState.opts-changed(); } }
                 } }
             OptRow { icon: "timer"; title: "Speed limit"; sub: "Cap the download rate";
                 Segmented { items: limits; seg-w: 76px; current <=> AppState.o-limit; selected => { AppState.opts-changed(); } } }
@@ -76,8 +76,8 @@ export component OptionsScreen inherits Screen {
                             Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
                             Text { text: p.desc; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
                         }
-                        VerticalLayout { alignment: center; IconButton { icon: "download-simple"; clicked => { AppState.load-preset(n); } } }
-                        VerticalLayout { alignment: center; IconButton { icon: "trash"; danger: true; clicked => { AppState.delete-preset(n); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "download-simple"; tip: "Use preset"; clicked => { AppState.load-preset(n); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "trash"; tip: "Delete preset"; danger: true; clicked => { AppState.delete-preset(n); } } }
                     }
                 }
             } }
@@ -89,12 +89,12 @@ export component OptionsScreen inherits Screen {
             Card { VerticalLayout {
                 OptRow { icon: "folder-open"; title: "Output folder"; sub: "Where files go";
                     HorizontalLayout { spacing: Theme.s2;
-                        Field { width: 240px; text <=> AppState.o-dest; edited => { AppState.opts-changed(); } }
+                        Field { width: 240px; label: "Output folder"; text <=> AppState.o-dest; edited => { AppState.opts-changed(); } }
                         Button { text: "Browse"; icon: "folder-open"; clicked => { root.pick-dest(); } }
                         IconButton { icon: "caret-right"; tip: "Open folder"; clicked => { AppState.open-dest(); } }
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
-                    Segmented { items: themes; seg-w: 68px; current: Theme.idx; selected(i) => { AppState.theme-changed(i); } } }
+                    Segmented { items: themes; seg-w: 68px; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }
