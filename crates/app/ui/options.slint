@@ -70,7 +70,7 @@ export component OptionsScreen inherits Screen {
                 for p[n] in AppState.presets: Rectangle {
                     height: 56px;
                     background: AppState.flash-preset == n ? Theme.blue-b : transparent;
-                    animate background { duration: Theme.t(600ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(600ms); easing: Theme.curve; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s3; spacing: Theme.s2;
                         VerticalLayout { alignment: center;
                             Text { text: p.name; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
@@ -95,6 +95,7 @@ export component OptionsScreen inherits Screen {
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
                     Segmented { items: themes; seg-w: 68px; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
+                SwitchRow { icon: "lightning-slash"; title: "Fun animations"; sub: "Springy bounces and pops"; checked <=> Theme.fun; toggled => { AppState.opts-changed(); } }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }

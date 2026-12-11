@@ -1,6 +1,6 @@
 // History screen: stats, tip and the file table.
 import { Theme } from "theme.slint";
-import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
+import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal, Hop } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
 import { ListView } from "std-widgets.slint";
@@ -22,7 +22,7 @@ export component HistoryScreen inherits Screen {
     private property <float> e: root.on ? 1.0 : 0.0;
     // The ListView owns scrolling: it fills the page height left under the blocks above, so the outer Screen does not scroll.
     private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px);
-    animate e { duration: Theme.d(700ms); easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+    animate e { duration: Theme.d(700ms); easing: Theme.curve; }
 
     r0 := Reveal { on: root.on; i: 0;
         Head { title: "History"; lead: "Every file you downloaded.";
@@ -56,11 +56,11 @@ export component HistoryScreen inherits Screen {
                     Text { text: "Size"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 72px; }
                     Rectangle { width: 28px; }
                 }
-                if AppState.hist.length == 0: Rectangle { height: 56px; Text { text: "Nothing saved yet."; color: Theme.muted; font-size: Theme.fs; } }
+                if AppState.hist.length == 0: Hop { text: "Nothing saved yet."; }
                 if AppState.hist.length > 0: ListView { height: min(AppState.hist.length * 48px, root.list-h);
                 for h in AppState.hist: Rectangle {
                     height: 48px; background: rta.has-hover ? Theme.hover : transparent;
-                    animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                    animate background { duration: Theme.t(120ms); easing: Theme.curve; }
                     rta := TouchArea { }
                     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;

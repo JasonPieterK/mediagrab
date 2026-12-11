@@ -1,6 +1,6 @@
 // Progress screen: one row for each job, queue actions, finish options.
 import { Theme } from "theme.slint";
-import { Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.slint";
+import { Hop, Button, Segmented, Card, Reveal, SwitchRow, OptRow } from "components.slint";
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
@@ -17,7 +17,7 @@ export component ProgressScreen inherits Screen {
     }
     Reveal { on: root.on; i: 1;
         Card { VerticalLayout {
-            if AppState.jobs.length == 0: Rectangle { height: 72px; Text { text: "No jobs yet. Add links on the Download page."; color: Theme.muted; font-size: Theme.fs; } }
+            if AppState.jobs.length == 0: Hop { height: 72px; text: "No jobs yet. Add links on the Download page."; }
             for j[n] in AppState.jobs: JobRow {
                 job: j; i: n;
                 pause => { AppState.pause-job(n); }

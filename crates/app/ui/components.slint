@@ -24,10 +24,10 @@ export component Reveal inherits Rectangle {
     preferred-height: lay.preferred-height;
     min-height: lay.min-height;
     opacity: on ? 1 : 0;
-    animate opacity { duration: on ? Theme.d(360ms) : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate opacity { duration: on ? Theme.d(360ms) : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: Theme.curve; }
     lay := VerticalLayout {
         padding-top: on ? 0px : Theme.shift * 0.8;
-        animate padding-top { duration: on ? Theme.d(360ms) : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate padding-top { duration: on ? Theme.dur-soft : 0ms; delay: on ? Theme.d(45ms * Math.min(i, 9) + 60ms) : 0ms; easing: Theme.spring-soft; }
         @children
     }
 }
@@ -66,23 +66,23 @@ export component Button inherits Rectangle {
     border-color: primary ? Theme.acc : Theme.line;
     background: primary ? (ta.has-hover ? Theme.acc-hover : Theme.acc) : (ta.has-hover ? Theme.hover : transparent);
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate border-color { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+    animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
+    animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
     HorizontalLayout {
         padding-left: large ? Theme.s4 : Theme.s3; padding-right: large ? Theme.s4 : Theme.s3; spacing: Theme.s2; alignment: center;
         if root.icon != "": VerticalLayout {
             alignment: center; padding-top: slide && ta.has-hover ? 4px : 0px;
-            animate padding-top { duration: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate padding-top { duration: Theme.d(200ms); easing: Theme.curve; }
             Icon {
                 name: root.icon; tint: fg; size: 16px;
                 rot: spin ? 360deg : 0deg;
-                animate rot { duration: Theme.d(600ms); easing: cubic-bezier(0.77, 0, 0.175, 1); }
+                animate rot { duration: Theme.d(600ms); easing: Theme.curve-io; }
             }
         }
         if root.text != "": Text {
             text: root.text; color: fg; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
-            animate color { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(140ms); easing: Theme.curve; }
         }
     }
     public function grab() { kf.focus(); }
@@ -108,14 +108,14 @@ export component IconButton inherits Rectangle {
     background: ta.has-hover ? Theme.hover : transparent;
     opacity: (lit || ta.has-hover) ? 1 : 0.55;
     transform-scale: ta.pressed ? Theme.press : 1.0;
-    animate background { duration: Theme.t(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate opacity { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate transform-scale { duration: Theme.d(140ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(140ms); easing: Theme.curve; }
+    animate opacity { duration: Theme.d(140ms); easing: Theme.curve; }
+    animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
     Icon {
         name: root.icon; size: 16px;
         tint: ta.has-hover ? (danger ? Theme.red-f : Theme.text) : Theme.gray;
         rot: spin ? 360deg : 0deg;
-        animate rot { duration: Theme.d(600ms); easing: cubic-bezier(0.77, 0, 0.175, 1); }
+        animate rot { duration: Theme.d(600ms); easing: Theme.curve-io; }
     }
     // Hover label above the button. Shown only while hovered.
     Rectangle {
@@ -146,16 +146,16 @@ export component Chip inherits Rectangle {
     border-color: selected ? transparent : Theme.line;
     background: (!selected && ta.has-hover) ? Theme.hover : transparent;
     transform-scale: ta.pressed ? Theme.pop : 1.0;
-    animate background { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    animate background { duration: Theme.t(160ms); easing: Theme.curve; }
+    animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
+    animate transform-scale { duration: ta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
     Rectangle {
         x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: 16px;
         background: Theme.blue-b;
         opacity: selected ? 1 : 0;
         transform-scale: selected || Theme.reduce ? 1.0 : 0.7;
-        animate opacity { duration: Theme.d(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        animate transform-scale { duration: Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+        animate opacity { duration: Theme.d(160ms); easing: Theme.curve; }
+        animate transform-scale { duration: Theme.d(300ms); easing: Theme.spring-pop; }
     }
     HorizontalLayout {
         padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2; alignment: center;
@@ -165,13 +165,13 @@ export component Chip inherits Rectangle {
                 name: root.icon; size: 16px;
                 tint: selected ? Theme.blue-f : (ta.has-hover ? Theme.text : Theme.gray);
                 sc: selected && !Theme.reduce ? 1.12 : 1.0;
-                animate sc { duration: Theme.d(300ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+                animate sc { duration: Theme.d(300ms); easing: Theme.spring-pop; }
             }
         }
         Text {
             text: root.text; font-weight: 500; font-size: Theme.fs; vertical-alignment: center;
             color: selected ? Theme.blue-f : (ta.has-hover ? Theme.text : Theme.gray);
-            animate color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(160ms); easing: Theme.curve; }
         }
     }
     Focus { radius: 16px; act => { root.clicked(); } }
@@ -193,13 +193,13 @@ export component Toggle inherits Rectangle {
     accessible-action-default => { root.flip(); }
     width: 36px; height: 20px; border-radius: 10px;
     background: checked ? Theme.acc : Theme.off;
-    animate background { duration: Theme.t(180ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(180ms); easing: Theme.curve; }
     Rectangle {
         y: 2px; height: 16px; border-radius: 8px; background: #ffffff;
         width: ta.pressed ? 20px : 16px;
         x: checked ? (ta.pressed ? 12px : 18px) : 2px;
-        animate width { duration: Theme.d(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        animate x { duration: Theme.d(280ms); easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+        animate width { duration: Theme.d(120ms); easing: Theme.spring-pop; }
+        animate x { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
     }
     Focus { enabled: !root.inert; radius: 10px; act => { root.flip(); } }
     ta := TouchArea { clicked => { root.flip(); } }
@@ -220,7 +220,7 @@ export component Segmented inherits Rectangle {
         y: 2px; height: parent.height - 4px; width: seg-w; border-radius: 5px;
         background: Theme.bg; border-width: 1px; border-color: Theme.line;
         x: 2px + current * seg-w;
-        animate x { duration: Theme.d(280ms); easing: cubic-bezier(0.32, 0.72, 0, 1); }
+        animate x { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
     }
     for t[i] in items: Rectangle {
         x: 2px + i * seg-w; width: seg-w;
@@ -229,19 +229,21 @@ export component Segmented inherits Rectangle {
         accessible-action-default => { root.pick(i); }
         Text {
             text: t; font-weight: 500; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center;
+            transform-scale: sta.pressed ? Theme.pop : 1.0;
+            animate transform-scale { duration: sta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
             color: current == i ? Theme.text : Theme.gray;
-            animate color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+            animate color { duration: Theme.t(160ms); easing: Theme.curve; }
         }
         Focus { radius: Theme.r2; act => { root.pick(i); } }
-        TouchArea { clicked => { root.pick(i); } }
+        sta := TouchArea { clicked => { root.pick(i); } }
     }
 }
 
 export component Card inherits Rectangle {
     in property <color> fill: transparent;
     border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
-    animate border-color { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate background { duration: Theme.t(260ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(260ms); easing: Theme.curve; }
+    animate background { duration: Theme.t(260ms); easing: Theme.curve; }
     @children
 }
 
@@ -251,7 +253,7 @@ export component LiftCard inherits Rectangle {
     ta := TouchArea { }
     Rectangle {
         y: ta.has-hover ? -2px : 0px; height: parent.height;
-        animate y { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate y { duration: Theme.d(220ms); easing: Theme.curve; }
         border-width: 1px; border-color: Theme.line; border-radius: Theme.r3; background: fill;
         @children
     }
@@ -286,7 +288,7 @@ export component SwitchRow inherits Rectangle {
     accessible-action-default => { root.flip(); }
     height: 56px;
     background: ta.has-hover ? Theme.hover : transparent;
-    animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate background { duration: Theme.t(120ms); easing: Theme.curve; }
     Focus { radius: 0px; act => { root.flip(); } }
     ta := TouchArea { clicked => { root.flip(); } }
     HorizontalLayout {
@@ -309,7 +311,7 @@ export component Field inherits Rectangle {
     callback edited(string);
     height: 32px; border-radius: Theme.r2; border-width: 1px;
     border-color: inp.has-focus ? Theme.acc : Theme.line;
-    animate border-color { duration: Theme.t(160ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate border-color { duration: Theme.t(160ms); easing: Theme.curve; }
     ContextMenuArea {
         width: root.width; height: root.height;
         Menu {
@@ -344,4 +346,16 @@ export component OptRow inherits Rectangle {
         HorizontalLayout { alignment: end; spacing: Theme.s2; VerticalLayout { alignment: center; @children } }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}
+
+// Empty-state line: hops when hovered. No timer, so it costs nothing while idle.
+export component Hop inherits Rectangle {
+    in property <string> text;
+    height: 56px;
+    Text {
+        text: root.text; color: Theme.muted; font-size: Theme.fs;
+        y: ht.has-hover && Theme.spring ? -6px : 0px;
+        animate y { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
+    }
+    ht := TouchArea { }
 }

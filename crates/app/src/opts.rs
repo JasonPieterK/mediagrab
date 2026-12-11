@@ -121,6 +121,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     );
+    t.set_fun(d.extra.get("fun_animations").and_then(Value::as_bool).unwrap_or(true));
     show_presets_data(ui, d);
 }
 
@@ -157,6 +158,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
     d.theme = THEMES[t.get_idx().clamp(0, 4) as usize].into();
     d.extra
         .insert("reduce_motion".into(), t.get_reduce().into());
+    d.extra.insert("fun_animations".into(), t.get_fun().into());
     d.extra
         .insert("clip_watch".into(), st.get_clip_watch().into());
     d.extra

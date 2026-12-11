@@ -11,8 +11,8 @@ export component ProgressBar inherits Rectangle {
     Rectangle {
         x: 0; width: parent.width * Math.max(0, Math.min(1, root.value)); height: parent.height; border-radius: 3px;
         background: root.state == "paused" ? Theme.muted : root.state == "done" ? Theme.green-f : root.state == "error" ? Theme.red-f : Theme.acc;
-        animate width { duration: Theme.d(520ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        animate background { duration: Theme.t(240ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate width { duration: Theme.d(520ms); easing: Theme.spring-soft; }
+        animate background { duration: Theme.t(240ms); easing: Theme.curve; }
     }
 }
 
@@ -22,7 +22,7 @@ export component DoneTick inherits Rectangle {
     width: 22px; height: 22px;
     Rectangle {
         x: 0; width: on ? 22px : 0px; clip: true;
-        animate width { duration: Theme.d(320ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate width { duration: Theme.d(320ms); easing: Theme.curve; }
         Path {
             x: 0; width: 22px; height: 22px; viewbox-width: 22; viewbox-height: 22;
             commands: "M 11 1.5 A 9.5 9.5 0 1 1 10.99 1.5 Z";
@@ -31,7 +31,7 @@ export component DoneTick inherits Rectangle {
     }
     Rectangle {
         x: 0; width: on ? 22px : 0px; clip: true;
-        animate width { duration: Theme.d(240ms); delay: Theme.d(200ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate width { duration: Theme.d(240ms); delay: Theme.d(200ms); easing: Theme.curve; }
         Path {
             x: 0; width: 22px; height: 22px; viewbox-width: 22; viewbox-height: 22;
             commands: "M 6.5 11.5 L 9.8 14.8 L 15.5 8";
@@ -52,12 +52,14 @@ export component JobRow inherits Rectangle {
     height: open ? full : 0px;
     opacity: open ? 1 : 0;
     clip: true;
-    animate height { duration: Theme.d(300ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
-    animate opacity { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate height { duration: Theme.d(300ms); easing: Theme.curve; }
+    animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }
     Rectangle {
         height: root.full;
+        x: open || !Theme.spring ? 0px : -20px;
+        animate x { duration: Theme.dur-soft; easing: Theme.spring-soft; }
         background: hov.has-hover ? Theme.hover : transparent;
-        animate background { duration: Theme.t(120ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        animate background { duration: Theme.t(120ms); easing: Theme.curve; }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         hov := TouchArea { }
         VerticalLayout {
@@ -111,7 +113,9 @@ export component Toast inherits Rectangle {
     height: 44px;
     background: Theme.bg; border-radius: Theme.r3; border-width: 1px; border-color: Theme.line;
     opacity: on ? 1 : 0;
-    animate opacity { duration: Theme.d(220ms); easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    transform-scale: on || !Theme.spring ? 1.0 : 0.9;
+    animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }
+    animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; }
     row := HorizontalLayout {
         padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3; alignment: center;
         VerticalLayout { alignment: center; Icon { name: "check-circle"; tint: Theme.green-f; } }
