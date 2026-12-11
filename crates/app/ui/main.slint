@@ -2,7 +2,7 @@
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Card, Focus } from "components.slint";
 import { Toast } from "rows.slint";
-import { AppState, JobItem, HistItem, PresetItem, ResultItem } from "state.slint";
+import { AppState, JobItem, HistItem, BadgeItem, PresetItem, ResultItem } from "state.slint";
 import { HomeScreen } from "home.slint";
 import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
@@ -12,8 +12,9 @@ import { Shell, PalItem } from "shell.slint";
 import { Palette, UndoToast, DropOverlay } from "overlays.slint";
 import { LibState, LibDialogs } from "library.slint";
 import { EngineState, ResumeBar, PlaylistPicker, PlRow, CpRow } from "engine.slint";
+import { Confetti, Mascot } from "fun.slint";
 export { MiniPlayer } from "mini.slint";
-export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow }
+export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -114,6 +115,7 @@ export component MainWindow inherits Window {
                     spacing: Theme.s2; alignment: space-between;
                     IconButton { icon: "arrow-clockwise"; tip: "Update yt-dlp"; tip-start: true; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
                     IconButton { icon: "speedometer"; tip: "Mini player"; clicked => { root.open-mini(); } }
+                    VerticalLayout { alignment: center; Mascot { } }
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;
@@ -258,4 +260,5 @@ export component MainWindow inherits Window {
     WhatsNew { closed => { ks.focus(); } }
     LibDialogs { }
     PlaylistPicker { }
+    Confetti { width: parent.width; height: parent.height; }
 }

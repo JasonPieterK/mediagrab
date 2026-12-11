@@ -2,6 +2,7 @@
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
+import { BadgeStrip } from "fun.slint";
 import { AppState } from "state.slint";
 import { Shell } from "shell.slint";
 import { EmptyState } from "overlays.slint";
@@ -24,7 +25,7 @@ export component HistoryScreen inherits Screen {
     // Motion 33: numbers count up over 700 ms with an ease-out cubic. The page opens with `on` false.
     private property <float> e: root.on ? 1.0 : 0.0;
     // The ListView owns scrolling: it fills the page height left under the blocks above, so the outer Screen does not scroll.
-    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px - 32px - Theme.s3);
+    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 5 * Theme.s5 - r4.preferred-height - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px - 32px - Theme.s3);
     animate e { duration: Theme.d(700ms); easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
 
     r0 := Reveal { on: root.on; i: 0;
@@ -48,7 +49,13 @@ export component HistoryScreen inherits Screen {
             }
         }
     }
-    Reveal { on: root.on; i: 3;
+    r4 := Reveal { on: root.on; i: 3;
+        VerticalLayout { spacing: Theme.s3;
+            H2 { text: "BADGES"; }
+            BadgeStrip { }
+        }
+    }
+    Reveal { on: root.on; i: 4;
         VerticalLayout { spacing: Theme.s3;
             h2 := H2 { text: "RECENT FILES"; }
             HistFilters { }

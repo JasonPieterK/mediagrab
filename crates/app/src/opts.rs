@@ -21,7 +21,7 @@ const NAMING: [&str; 9] = [
     "title_id",
     "safe",
 ];
-const CHIMES: [&str; 4] = ["soft", "arcade", "bell", "silent"];
+const CHIMES: [&str; 6] = ["soft", "arcade", "bell", "silent", "retro", "wood"];
 const MODES: [&str; 7] = ["mp3", "mp4", "flac", "m4a", "wav", "opus", "gif"];
 const MP3_Q: [&str; 3] = ["0", "192K", "128K"];
 const MP4_Q: [&str; 5] = ["", "1080", "720", "480", "360"];
@@ -111,6 +111,8 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     );
+    st.set_o_celebrate(d.extra.get("celebrate").and_then(Value::as_bool).unwrap_or(true));
+    st.set_o_ui_sounds(d.extra.get("ui_sounds").and_then(Value::as_bool).unwrap_or(false));
     st.set_o_auto_update(
         d.extra
             .get("auto_update")
@@ -166,7 +168,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         edit_tags: ui.global::<LibState>().get_o_edit_tags(),
         subs: crate::engine::collect_subs(ui),
     };
-    d.chime = CHIMES[st.get_o_chime().clamp(0, 3) as usize].into();
+    d.chime = CHIMES[st.get_o_chime().clamp(0, 5) as usize].into();
     let t = ui.global::<Theme>();
     d.theme = THEMES[t.get_idx().clamp(0, 4) as usize].into();
     d.extra
@@ -177,6 +179,8 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         .insert("close_to_tray".into(), st.get_o_close_tray().into());
     d.extra
         .insert("auto_update".into(), st.get_o_auto_update().into());
+    d.extra.insert("celebrate".into(), st.get_o_celebrate().into());
+    d.extra.insert("ui_sounds".into(), st.get_o_ui_sounds().into());
 }
 
 fn show_presets_data(ui: &MainWindow, d: &store::Data) {
