@@ -10,6 +10,7 @@ import { HistoryScreen } from "history.slint";
 import { WhatsNew } from "whats-new.slint";
 import { Shell, PalItem } from "shell.slint";
 import { Palette, UndoToast, DropOverlay } from "overlays.slint";
+export { MiniPlayer } from "mini.slint";
 export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem }
 
 component NavItem inherits Rectangle {
@@ -51,6 +52,7 @@ export component MainWindow inherits Window {
     default-font-size: Theme.fs;
 
     callback pick-dest();
+    callback open-mini();
 
     // 0 shown, 1 leaving, 2 hidden before enter (motions 1 and 2)
     private property <int> phase: 0;
@@ -109,6 +111,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     spacing: Theme.s2; alignment: space-between;
                     IconButton { icon: "arrow-clockwise"; tip: "Update yt-dlp"; tip-start: true; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } }
+                    IconButton { icon: "speedometer"; tip: "Mini player"; clicked => { root.open-mini(); } }
                     // Motion 8: sun and moon turn and fade.
                     Rectangle {
                         width: 32px; height: 32px; border-radius: Theme.r2; background: tb.has-hover ? Theme.bg : transparent;

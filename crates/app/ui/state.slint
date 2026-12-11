@@ -62,6 +62,7 @@ export global AppState {
     // app update: version text, newer version ("" = none), banner message
     in property <string> version;
     in-out property <bool> o-auto-update: true;
+    in-out property <bool> o-close-tray: false;
     in property <string> upd-version;
     in property <string> upd-msg;
     in property <bool> upd-busy;

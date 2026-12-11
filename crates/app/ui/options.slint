@@ -98,6 +98,7 @@ export component OptionsScreen inherits Screen {
                     Segmented { items: themes; seg-w: 68px; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
                 LookRows { }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
+                SwitchRow { icon: "tray-arrow-down"; title: "Close to tray"; sub: "Closing the window keeps downloads running in the tray"; checked <=> AppState.o-close-tray; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "arrow-clockwise"; title: "Update yt-dlp"; sub: "Fix downloads that suddenly fail";
                     Button { text: "Update"; icon: "arrow-clockwise"; spin: AppState.updating; clicked => { AppState.update-ytdlp(); } } }
             } }

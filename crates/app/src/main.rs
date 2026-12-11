@@ -3,6 +3,7 @@
 mod app;
 mod opts;
 mod shell;
+mod tray;
 
 slint::include_modules!();
 
@@ -784,5 +785,7 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     });
-    ui.run()
+    let _tray = tray::setup(&ui);
+    ui.show()?;
+    slint::run_event_loop_until_quit()
 }
