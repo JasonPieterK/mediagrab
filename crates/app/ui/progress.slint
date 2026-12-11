@@ -44,8 +44,10 @@ export component ProgressScreen inherits Screen {
             Card { VerticalLayout {
                 SwitchRow { icon: "lightning-slash"; title: "Shut down the PC"; sub: "Ask first. You can cancel for 60 seconds."; checked <=> AppState.o-shutdown; toggled => { AppState.opts-changed(); } }
                 OptRow { icon: "speaker-high"; title: "Sound pack"; sub: "Done, error and click sounds";
-                    Segmented { items: chimes; seg-w: 60px; current <=> AppState.o-chime; selected => { AppState.opts-changed(); AppState.play-chime(); } }
-                    Button { text: "Preview"; clicked => { AppState.play-chime(); } } }
+                    HorizontalLayout { spacing: Theme.s2;
+                        Segmented { items: chimes; seg-w: 60px; current <=> AppState.o-chime; selected => { AppState.opts-changed(); AppState.play-chime(); } }
+                        Button { text: "Preview"; clicked => { AppState.play-chime(); } }
+                    } }
                 SwitchRow { icon: "speaker-high"; title: "UI sounds"; sub: "A click on main buttons. Off with the Silent pack."; checked <=> AppState.o-ui-sounds; toggled => { AppState.opts-changed(); } }
                 SwitchRow { icon: "flame"; title: "Celebrate when done"; sub: "A short confetti burst when the queue finishes"; checked <=> AppState.o-celebrate; toggled => { AppState.opts-changed(); } }
             } }

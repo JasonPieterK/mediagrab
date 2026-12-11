@@ -131,7 +131,6 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
         })
         .collect();
     st.set_badges(ModelRc::new(VecModel::from(got)));
-    st.set_dl_tip(tips::download_tip().into());
 }
 
 fn open(p: &Path) {

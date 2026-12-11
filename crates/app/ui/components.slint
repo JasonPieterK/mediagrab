@@ -355,6 +355,7 @@ export component Hop inherits Rectangle {
     height: 56px;
     Text {
         text: root.text; color: Theme.muted; font-size: Theme.fs;
+        width: root.width; height: root.height; vertical-alignment: center; horizontal-alignment: center;
         y: ht.has-hover && Theme.spring ? -6px : 0px;
         animate y { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
     }
