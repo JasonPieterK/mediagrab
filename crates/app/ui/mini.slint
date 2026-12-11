@@ -1,0 +1,27 @@
+// Small always-on-top window with the running job. Rust fills the `in` properties.
+import { Theme } from "theme.slint";
+import { Button } from "components.slint";
+import { ProgressBar } from "rows.slint";
+import { AppState } from "state.slint";
+
+export component MiniPlayer inherits Window {
+    in property <string> job-title;
+    in property <float> pct;
+    in property <string> speed;
+    in property <string> eta;
+    in property <string> job-state: "running";
+    title: "MediaGrab";
+    width: 360px; height: 120px; always-on-top: true; background: Theme.bg;
+    default-font-family: Theme.font; default-font-size: Theme.fs;
+    VerticalLayout {
+        padding: Theme.s4; spacing: Theme.s3;
+        Text { text: root.job-title == "" ? "No download running" : root.job-title; color: Theme.text; font-weight: 600; overflow: elide; }
+        ProgressBar { value: root.pct / 100; state: root.job-state; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Text { text: root.speed == "" ? "" : root.speed + (root.eta == "" ? "" : "  ETA " + root.eta); color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            Button { text: "Pause"; icon: "pause"; clicked => { AppState.pause-all(); } }
+            Button { text: "Open"; icon: "folder-open"; clicked => { AppState.open-dest(); } }
+        }
+    }
+}
