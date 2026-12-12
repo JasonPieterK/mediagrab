@@ -125,7 +125,11 @@ Section "Install"
   SetOutPath "$INSTDIR"
   ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
   ; So all three files go in the same folder.
+  ; A running exe cannot be overwritten but can be renamed. So an update works even while the old app is still closing.
+  Delete /REBOOTOK "$INSTDIR\mediagrab.old"
+  Rename "$INSTDIR\mediagrab.exe" "$INSTDIR\mediagrab.old"
   File "${EXE_USE}"
+  Delete /REBOOTOK "$INSTDIR\mediagrab.old"
   !ifndef UPDATE
     File "${BIN_DIR}\yt-dlp.exe"
     File "${BIN_DIR}\ffmpeg.exe"

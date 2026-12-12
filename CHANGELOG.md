@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8 - 2026-12-12
+### Fixed
+- Updates install the new version even while the old one is still closing. Before, the update could run and leave the old version in place.
+
 ## 0.8.7 - 2026-12-12
 ### New
 - A bulk manager for the Queue and History: select many rows, then pause, retry, remove, re-download or delete.
