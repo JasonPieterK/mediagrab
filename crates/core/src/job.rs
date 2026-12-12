@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-pub const FATAL: [&str; 9] = [
+pub const FATAL: [&str; 12] = [
     "private video",
     "unavailable",
     "not available",
@@ -18,8 +18,34 @@ pub const FATAL: [&str; 9] = [
     "members-only",
     "login required",
     "rate-limit",
+    "ffmpeg",
+    "could not copy",
+    "requested format",
+];
+/// Only these failures are worth another try.
+const TRANSIENT: [&str; 12] = [
+    "timed out",
+    "timeout",
+    "connection",
+    "network is",
+    "urlopen error",
+    "http error 5",
+    "bad gateway",
+    "service unavailable",
+    "temporary failure",
+    "incomplete",
+    "reset by peer",
+    "eof occurred",
 ];
 pub const MAX_ATTEMPTS: u32 = 3;
+/// Retry on network, HTTP 5xx or timeout errors, never on a fatal one.
+pub fn should_retry(err: &str, attempts: u32) -> bool {
+    let low = err.to_lowercase();
+    attempts < MAX_ATTEMPTS
+        && TRANSIENT.iter().any(|w| low.contains(w))
+        && (low.contains("http error 5") || !FATAL.iter().any(|w| low.contains(w)))
+}
+
 #[cfg(windows)]
 const NO_WINDOW: u32 = 0x0800_0000;
 
@@ -58,6 +84,9 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
     let mut next = || p.next().unwrap_or("");
     if line.starts_with("T|") {
         let (_, idx, n, title) = (next(), next(), next(), next());
+        if s.pos != format!("{idx}/{n}") {
+            s.pct = 0.0;
+        }
         s.title = title.into();
         s.pos = if !idx.is_empty() && !n.is_empty() {
             format!("{idx}/{n}")
@@ -82,8 +111,9 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
             .chain(std::iter::repeat(""))
             .take(5)
             .collect();
-        if let Ok(v) = f[1].trim().trim_end_matches('%').parse() {
-            s.pct = v;
+        // Never step back: video then audio each count from 0.
+        if let Ok(v) = f[1].trim().trim_end_matches('%').parse::<f64>() {
+            s.pct = v.max(s.pct);
         }
         s.speed = clean(f[2]);
         s.eta = clean(f[3]);
@@ -93,7 +123,7 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
             }
             s.speeds.push_back(v);
         }
-    } else if line.contains("ERROR") {
+    } else if line.starts_with("ERROR:") {
         s.err = line.replace("ERROR:", "").trim().into();
         let low = s.err.to_lowercase();
         if s.url.contains("instagram")
@@ -111,6 +141,8 @@ pub struct Job {
     readers: Vec<JoinHandle<()>>,
     /// When set, the next attempt starts at this time. Polling never sleeps.
     retry_at: Option<Instant>,
+    /// The child exited but its pipes are still open since this time.
+    exit_at: Option<Instant>,
     killed: bool,
 }
 
@@ -148,6 +180,7 @@ impl Job {
             child: None,
             readers: vec![],
             retry_at: None,
+            exit_at: None,
             killed: false,
         }
     }
@@ -161,16 +194,22 @@ impl Job {
 
     /// Start one attempt. Error means the process did not start.
     pub fn start(&mut self) -> std::io::Result<()> {
+        if self.killed {
+            return Err(std::io::Error::other("cancelled"));
+        }
         {
             let mut s = lock(&self.shared);
             s.attempts += 1;
             s.pct = 0.0;
+            s.err.clear();
         }
         let mut c = Command::new(&self.cmd[0]);
         c.args(&self.cmd[1..])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stderr(Stdio::piped())
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8");
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut c, NO_WINDOW);
         let mut child = c.spawn()?;
@@ -195,6 +234,9 @@ impl Job {
                 return false;
             }
             self.retry_at = None;
+            if self.killed {
+                return self.finish(true);
+            }
             if self.start().is_ok() {
                 return false;
             }
@@ -210,14 +252,22 @@ impl Job {
                 return true;
             }
         };
+        // Never block the caller: wait for the pipes to drain over later polls, 3 s at most.
+        if !self.readers.iter().all(|h| h.is_finished())
+            && self.exit_at.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(3)
+        {
+            return false;
+        }
+        self.exit_at = None;
         for h in self.readers.drain(..) {
-            let _ = h.join();
+            if h.is_finished() {
+                let _ = h.join();
+            }
         }
         let failed = !status.success();
         let retry = {
             let s = lock(&self.shared);
-            let low = s.err.to_lowercase();
-            failed && !self.killed && s.attempts < MAX_ATTEMPTS && !FATAL.iter().any(|w| low.contains(w))
+            failed && !self.killed && should_retry(&s.err, s.attempts)
         };
         if retry {
             self.retry_at = Some(Instant::now() + Duration::from_secs(1));
@@ -229,6 +279,9 @@ impl Job {
     fn finish(&mut self, failed: bool) -> bool {
         let mut s = lock(&self.shared);
         s.ok = !failed;
+        if s.ok {
+            s.err.clear();
+        }
         s.skipped = s.ok && s.files.is_empty();
         s.done = true;
         true
@@ -266,7 +319,7 @@ impl Job {
 
 /// yt-dlp starts ffmpeg and other children; kill them all.
 #[cfg(windows)]
-fn kill_tree(c: &mut Child) {
+pub(crate) fn kill_tree(c: &mut Child) {
     let mut t = Command::new("taskkill");
     t.args(["/T", "/F", "/PID", &c.id().to_string()])
         .stdout(Stdio::null())
@@ -277,7 +330,7 @@ fn kill_tree(c: &mut Child) {
 }
 
 #[cfg(not(windows))]
-fn kill_tree(c: &mut Child) {
+pub(crate) fn kill_tree(c: &mut Child) {
     let _ = c.kill();
 }
 
@@ -413,6 +466,28 @@ mod tests {
             parse_line(&mut s, "P|1%|a|b|5");
         }
         assert_eq!(s.speeds.len(), 14);
+    }
+    #[test]
+    fn retry_rules() {
+        assert!(should_retry("HTTP Error 503: Service Unavailable", 1));
+        assert!(should_retry("<urlopen error timed out>", 2));
+        assert!(!should_retry("timed out", 3));
+        assert!(!should_retry("", 1));
+        assert!(!should_retry("Requested format is not available", 1));
+        assert!(!should_retry("ffmpeg exited with code 1, connection", 1));
+        assert!(!should_retry("Video unavailable. connection", 1));
+    }
+    #[test]
+    fn error_prefix_and_progress_floor() {
+        let mut s = snap("u");
+        parse_line(&mut s, "[download] no ERROR here");
+        assert_eq!(s.err, "");
+        parse_line(&mut s, "P|80%|a|b|1");
+        parse_line(&mut s, "P|10%|a|b|1");
+        assert_eq!(s.pct, 80.0);
+        parse_line(&mut s, "T|2|5|Next");
+        parse_line(&mut s, "P|10%|a|b|1");
+        assert_eq!(s.pct, 10.0);
     }
     #[test]
     fn error_and_instagram() {

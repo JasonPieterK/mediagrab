@@ -1,12 +1,12 @@
 //! Glue for the download engine screens: schedule, playlist picker, resume, channel presets, subtitle options.
 use crate::app::{App, St};
 use crate::{opts, toast, with, CpRow, EngineState, MainWindow, PlRow, MODES};
-use mediagrab_core::cmd::{is_playlist, Mode};
+use mediagrab_core::cmd::{dup_key, is_playlist, Mode};
 use mediagrab_core::engine::{self as ce, ChanPreset, Pending};
 use mediagrab_core::subs::{SubOpts, AUDIO_LANGS, SUB_LANGS};
 use mediagrab_core::{sched, store};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::SeqCst};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,9 +18,19 @@ pub struct Eng {
     /// Output folder per URL, from a channel preset.
     pub dest: HashMap<String, String>,
     /// Queued URLs whose channel preset is not looked up yet. These do not start.
-    pub resolving: Vec<String>,
-    res_busy: bool,
+    /// With the time each was queued: after 5 s the job starts without the preset.
+    pub resolving: Vec<(String, Instant)>,
+    /// Channel probes in flight, at most 3.
+    res_busy: Vec<String>,
     picker: Option<(String, Mode, String)>,
+    /// Rows of the open picker, same order as the dialog list.
+    pick_items: Vec<ce::PlItem>,
+    /// Playlist links that came in while the picker was open.
+    pick_queue: VecDeque<(String, Mode, String)>,
+    /// Bumped per picker. A late read for an older one is dropped.
+    pick_id: u64,
+    /// Set to kill the yt-dlp read of the open picker.
+    pick_cancel: Arc<AtomicBool>,
     /// The resume offer is open: do not overwrite the saved unfinished list.
     prompt: bool,
     /// Start time reached, waiting for the conditions.
@@ -68,18 +78,25 @@ pub fn burn(exe: Option<String>, paths: Vec<String>) {
 
 /// Add one link. Playlists open the picker when playlist mode is on. False = not added.
 pub fn route(a: &mut App, url: &str, mode: Mode, q: String) -> bool {
+    let key = dup_key(url);
     let known = a
         .entries
         .iter()
-        .any(|e| e.url == url && e.st != St::Cancelled);
+        .any(|e| dup_key(&e.url) == key && e.st != St::Cancelled);
     if !known
         && url.starts_with("http")
         && is_playlist(url)
         && a.data.opts.playlist
         && a.exe.is_some()
-        && a.eng.picker.is_none()
     {
-        open_picker(a, url, mode, q);
+        if a.eng.picker.is_some() {
+            // One dialog at a time: the next link opens after this one closes.
+            if a.eng.picker.as_ref().is_none_or(|p| p.0 != url) && !a.eng.pick_queue.iter().any(|p| p.0 == url) {
+                a.eng.pick_queue.push_back((url.into(), mode, q));
+            }
+        } else {
+            open_picker(a, url, mode, q);
+        }
         return true;
     }
     a.add(url, mode, q)
@@ -88,7 +105,7 @@ pub fn route(a: &mut App, url: &str, mode: Mode, q: String) -> bool {
 /// Called by `App::add` for every new job.
 pub fn queued(a: &mut App, url: &str) {
     if !a.data.chan_presets.is_empty() && a.exe.is_some() {
-        a.eng.resolving.push(url.into());
+        a.eng.resolving.push((url.into(), Instant::now()));
     }
 }
 
@@ -97,45 +114,56 @@ fn open_picker(a: &mut App, url: &str, mode: Mode, q: String) {
         return;
     };
     a.eng.picker = Some((url.into(), mode, q));
+    a.eng.pick_items.clear();
+    a.eng.pick_id += 1;
+    let (id, cancel, cookies) = (a.eng.pick_id, Arc::new(AtomicBool::new(false)), a.data.opts.cookies.clone());
+    a.eng.pick_cancel = cancel.clone();
     let e = ui.global::<EngineState>();
     e.set_pl_rows(ModelRc::default());
+    e.set_pl_error("".into());
+    e.set_pl_note("".into());
+    e.set_pl_count("".into());
     e.set_pl_busy(true);
     e.set_pl_open(true);
     let url = url.to_string();
     std::thread::spawn(move || {
-        let items = ce::fetch_playlist(&exe, &url);
+        let r = ce::fetch_playlist(&exe, &url, &cookies, &cancel);
         let _ = slint::invoke_from_event_loop(move || {
-            with(|a| show_items(a, &url, items));
+            with(|a| show_items(a, id, r));
         });
     });
 }
 
-fn show_items(a: &mut App, url: &str, items: Vec<ce::PlItem>) {
-    if a.eng.picker.as_ref().map(|p| p.0.as_str()) != Some(url) {
+fn show_items(a: &mut App, id: u64, r: Result<Vec<ce::PlItem>, String>) {
+    let Some(url) = a.eng.picker.as_ref().map(|p| p.0.clone()).filter(|_| a.eng.pick_id == id) else {
         return;
-    }
+    };
     let Some(ui) = a.ui.upgrade() else { return };
     let e = ui.global::<EngineState>();
-    if items.is_empty() {
-        // Could not read it: queue the whole link, like before the picker existed.
-        let Some((url, mode, q)) = a.eng.picker.take() else {
-            return;
-        };
-        e.set_pl_open(false);
-        a.add(&url, mode, q);
-        toast(a, "Could not read the playlist. Added the link as it is.");
-        return;
+    e.set_pl_busy(false);
+    let items = match r {
+        Ok(i) => i,
+        // A failed read never queues the link: the user sees why and closes.
+        Err(msg) => return e.set_pl_error(msg.into()),
+    };
+    let mut note = vec![];
+    if ce::list_cap(&url).is_some_and(|c| items.len() >= c) {
+        note.push(format!("Mix list: only the first {} items are read.", ce::MIX_CAP));
     }
+    if items.len() > ce::ADD_CAP {
+        note.push(format!("At most {} items are added at once, in list order.", ce::ADD_CAP));
+    }
+    e.set_pl_note(note.join(" ").into());
     let rows: Vec<PlRow> = items
-        .into_iter()
+        .iter()
         .map(|i| PlRow {
-            title: i.title.into(),
-            dur: i.dur.into(),
+            title: i.title.as_str().into(),
+            dur: i.dur.as_str().into(),
             on: true,
         })
         .collect();
+    a.eng.pick_items = items;
     e.set_pl_rows(ModelRc::new(VecModel::from(rows)));
-    e.set_pl_busy(false);
     count_text(&e);
 }
 
@@ -173,21 +201,54 @@ fn confirm(a: &mut App) {
         return;
     };
     e.set_pl_open(false);
-    // All ticked: no filter, so yt-dlp reads the live list.
-    if !sel.iter().all(|&x| x) {
-        a.eng.items.insert(url.clone(), ce::items_spec(&sel));
+    a.eng.items.remove(&url);
+    // One row per ticked item, so a Mix list stays the same list.
+    let ticked: Vec<String> = a
+        .eng
+        .pick_items
+        .iter()
+        .zip(&sel)
+        .filter(|(_, &on)| on)
+        .map(|(i, _)| i.url.clone())
+        .collect();
+    let over = ticked.len() > ce::ADD_CAP;
+    let n = ticked
+        .iter()
+        .take(ce::ADD_CAP)
+        .filter(|u| a.add(u, mode, q.clone()))
+        .count();
+    let tried = ticked.len().min(ce::ADD_CAP);
+    let mut msg = match n {
+        0 => "Nothing added. Those items are already queued.".to_string(),
+        _ => format!("Added {n} items."),
+    };
+    if n > 0 && n < tried {
+        msg += &format!(" {} were already queued.", tried - n);
     }
-    a.add(&url, mode, q);
-    toast(
-        a,
-        &format!("Added {} items.", sel.iter().filter(|&&x| x).count()),
-    );
+    if over {
+        msg += &format!(" Limit is {} per add.", ce::ADD_CAP);
+    }
+    toast(a, &msg);
+    open_next(a);
 }
 
 fn cancel_picker(a: &mut App) {
+    a.eng.pick_cancel.store(true, SeqCst);
+    a.eng.pick_id += 1;
     a.eng.picker = None;
     if let Some(ui) = a.ui.upgrade() {
         ui.global::<EngineState>().set_pl_open(false);
+    }
+    open_next(a);
+}
+
+/// Open the next waiting playlist link, if any.
+fn open_next(a: &mut App) {
+    while a.eng.picker.is_none() {
+        let Some((u, m, q)) = a.eng.pick_queue.pop_front() else {
+            break;
+        };
+        route(a, &u, m, q);
     }
 }
 
@@ -239,29 +300,42 @@ fn dismiss_resume(a: &mut App) {
 }
 
 fn resolve_next(a: &mut App) {
-    if a.eng.res_busy {
-        return;
-    }
-    let Some(url) = a.eng.resolving.first().cloned() else {
-        return;
-    };
+    let now = Instant::now();
+    // Drop cancelled URLs and URLs that waited 5 s: those jobs start without the preset.
+    let ents = &a.entries;
+    a.eng.resolving.retain(|(u, t)| {
+        now.duration_since(*t) < Duration::from_secs(5)
+            && ents.iter().any(|e| e.url == *u && e.st == St::Queued)
+    });
     let Some(exe) = a.exe.clone() else {
         a.eng.resolving.clear();
         return;
     };
-    a.eng.res_busy = true;
-    std::thread::spawn(move || {
-        let r = ce::probe_channel(&exe, &url);
-        let _ = slint::invoke_from_event_loop(move || {
-            with(|a| {
-                a.eng.res_busy = false;
-                a.eng.resolving.retain(|u| *u != url);
-                if let Some((id, _)) = r {
-                    apply_preset(a, &url, &id);
-                }
+    while a.eng.res_busy.len() < 3 {
+        let Some(url) = a
+            .eng
+            .resolving
+            .iter()
+            .map(|r| r.0.clone())
+            .find(|u| !a.eng.res_busy.contains(u))
+        else {
+            break;
+        };
+        a.eng.res_busy.push(url.clone());
+        let (exe, ck) = (exe.clone(), a.data.opts.cookies.clone());
+        std::thread::spawn(move || {
+            let r = ce::probe_channel(&exe, &url, &ck);
+            let _ = slint::invoke_from_event_loop(move || {
+                with(|a| {
+                    a.eng.res_busy.retain(|u| *u != url);
+                    a.eng.resolving.retain(|r| r.0 != url);
+                    if let Some((id, _)) = r {
+                        apply_preset(a, &url, &id);
+                    }
+                });
             });
         });
-    });
+    }
 }
 
 fn apply_preset(a: &mut App, url: &str, id: &str) {
@@ -331,20 +405,21 @@ fn save_channel_preset(w: slint::Weak<MainWindow>) {
     } else {
         dest
     };
-    let Some((url, exe)) = with(|a| {
+    let Some((url, exe, ck)) = with(|a| {
         (
             link.or_else(|| a.entries.first().map(|e| e.url.clone())),
             a.exe.clone(),
+            a.data.opts.cookies.clone(),
         )
     })
-    .and_then(|(u, e)| Some((u?, e?))) else {
+    .and_then(|(u, e, c)| Some((u?, e?, c))) else {
         return void(with(|a| {
             toast(a, "Paste a link from the channel first, or queue one.")
         }));
     };
     with(|a| toast(a, "Reading the channel..."));
     std::thread::spawn(move || {
-        let r = ce::probe_channel(&exe, &url);
+        let r = ce::probe_channel(&exe, &url, &ck);
         let _ = slint::invoke_from_event_loop(move || {
             with(|a| {
                 let Some((id, name)) = r else {
@@ -394,13 +469,14 @@ fn schedule(a: &mut App, e: &EngineState) {
     if s.unmetered_only {
         probe_meter(a);
     }
-    let meter = match a.eng.meter.load(SeqCst) {
-        0 => {
+    // 0 = not probed yet: only matters when the schedule asks for an unmetered link.
+    let meter = match (s.unmetered_only, a.eng.meter.load(SeqCst)) {
+        (true, 0) => {
             e.set_sched_text("Checking the connection...".into());
             return;
         }
-        1 => Some(true),
-        2 => Some(false),
+        (true, 1) => Some(true),
+        (true, 2) => Some(false),
         _ => None,
     };
     if !sched::conditions_ok(&s, sched::idle_secs(), meter) {

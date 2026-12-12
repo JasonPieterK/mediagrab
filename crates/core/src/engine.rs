@@ -4,45 +4,81 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlItem {
+    pub id: String,
+    pub url: String,
     pub title: String,
     pub dur: String,
 }
 
-pub fn flat_args(url: &str) -> Vec<String> {
-    [
-        "--flat-playlist",
-        "--yes-playlist",
-        "--print",
-        "%(id)s\t%(duration_string)s\t%(title)s",
-        url,
-    ]
-    .map(String::from)
-    .into()
+/// Most items one picker confirm adds.
+pub const ADD_CAP: usize = 500;
+/// Mix lists (list=RD) never end, so the read stops here.
+pub const MIX_CAP: usize = 300;
+
+pub fn list_cap(url: &str) -> Option<usize> {
+    url.contains("list=RD").then_some(MIX_CAP)
 }
 
-/// One item per line, in playlist order. The list position is the `--playlist-items` index.
+pub fn flat_args(url: &str, cookies: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["--flat-playlist", "--yes-playlist"].map(String::from).into();
+    if let Some(n) = list_cap(url) {
+        a.extend(["--playlist-end".into(), n.to_string()]);
+    }
+    a.extend(crate::ytdlp::cookie_args(cookies));
+    a.extend(
+        ["--print", "%(id)s\t%(duration_string)s\t%(url)s\t%(title)s", "--", url].map(String::from),
+    );
+    a
+}
+
+/// One item per line, in playlist order. The link is the entry URL, or the YouTube watch link of the id.
 pub fn parse_flat(out: &str) -> Vec<PlItem> {
     out.lines()
         .filter_map(|l| {
-            let p: Vec<&str> = l.splitn(3, '\t').collect();
-            (p.len() == 3).then(|| PlItem {
-                title: p[2].into(),
-                dur: if p[1] == "NA" {
-                    String::new()
+            let p: Vec<&str> = l.splitn(4, '\t').collect();
+            (p.len() == 4 && !p[0].is_empty() && p[0] != "NA").then(|| PlItem {
+                id: p[0].into(),
+                url: if p[2].starts_with("http") {
+                    p[2].into()
                 } else {
-                    p[1].into()
+                    format!("https://www.youtube.com/watch?v={}", p[0])
                 },
+                title: p[3].into(),
+                dur: if p[1] == "NA" { String::new() } else { p[1].into() },
             })
         })
         .collect()
 }
 
-fn run(exe: &str, a: &[String], secs: u64) -> String {
-    crate::ytdlp::run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), secs)
+/// Items read so far. A timeout keeps what arrived. Err = nothing usable, with the reason.
+pub fn fetch_playlist(
+    exe: &str,
+    url: &str,
+    cookies: &str,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<PlItem>, String> {
+    let a = flat_args(url, cookies);
+    let o = crate::ytdlp::run_ex(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 120, Some(cancel));
+    let items = parse_flat(&o.out);
+    if !items.is_empty() {
+        return Ok(items);
+    }
+    Err(read_error(&o.err, o.timed_out))
 }
 
-pub fn fetch_playlist(exe: &str, url: &str) -> Vec<PlItem> {
-    parse_flat(&run(exe, &flat_args(url), 120))
+/// One line for the dialog: the last yt-dlp ERROR, else a timeout note.
+pub fn read_error(err: &str, timed_out: bool) -> String {
+    err.lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("ERROR:"))
+        .map(|l| l.trim().chars().take(160).collect())
+        .unwrap_or_else(|| {
+            if timed_out { "Reading took too long." } else { "No items found." }.into()
+        })
+}
+
+fn run(exe: &str, a: &[String], secs: u64) -> String {
+    crate::ytdlp::run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), secs)
 }
 
 /// Ticked rows to a yt-dlp spec: [true, false, true, true] gives "1,3-4".
@@ -104,16 +140,11 @@ pub struct ChanPreset {
     pub dest: String,
 }
 
-pub fn channel_args(url: &str) -> Vec<String> {
-    [
-        "--no-playlist",
-        "--skip-download",
-        "--print",
-        "%(channel_id)s\t%(channel)s",
-        url,
-    ]
-    .map(String::from)
-    .into()
+pub fn channel_args(url: &str, cookies: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["--no-playlist", "--skip-download"].map(String::from).into();
+    a.extend(crate::ytdlp::cookie_args(cookies));
+    a.extend(["--print", "%(channel_id)s\t%(channel)s", "--", url].map(String::from));
+    a
 }
 
 /// (channel id, channel name) from the probe output.
@@ -122,8 +153,8 @@ pub fn parse_channel(out: &str) -> Option<(String, String)> {
     (!matches!(id.trim(), "" | "NA")).then(|| (id.trim().into(), name.trim().into()))
 }
 
-pub fn probe_channel(exe: &str, url: &str) -> Option<(String, String)> {
-    parse_channel(&run(exe, &channel_args(url), 45))
+pub fn probe_channel(exe: &str, url: &str, cookies: &str) -> Option<(String, String)> {
+    parse_channel(&run(exe, &channel_args(url, cookies), 45))
 }
 
 #[cfg(test)]
@@ -138,10 +169,19 @@ mod tests {
     }
     #[test]
     fn flat() {
-        let r = parse_flat("a1\t3:21\tSong A\nb2\tNA\tSong\tB\nbad\n");
+        let r = parse_flat("a1\t3:21\tNA\tSong A\nb2\tNA\thttps://s/b\tSong\tB\nbad\n");
         assert_eq!(r.len(), 2);
         assert_eq!((r[0].dur.as_str(), r[0].title.as_str()), ("3:21", "Song A"));
-        assert_eq!((r[1].dur.as_str(), r[1].title.as_str()), ("", "Song\tB"));
+        assert_eq!(r[0].url, "https://www.youtube.com/watch?v=a1");
+        assert_eq!((r[1].dur.as_str(), r[1].title.as_str(), r[1].url.as_str()), ("", "Song\tB", "https://s/b"));
+    }
+    #[test]
+    fn mix_cap_and_errors() {
+        let has = |a: &[String], x: &str| a.iter().any(|v| v == x);
+        assert!(has(&flat_args("https://y/watch?v=1&list=RDabc", ""), "--playlist-end"));
+        assert!(!has(&flat_args("https://y/playlist?list=PL1", ""), "--playlist-end"));
+        assert_eq!(read_error("x\nERROR: [y] Private\n", false), "[y] Private");
+        assert_eq!(read_error("", true), "Reading took too long.");
     }
     #[test]
     fn modes_and_channel() {

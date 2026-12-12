@@ -25,6 +25,9 @@ export global EngineState {
     in-out property <bool> pl-busy: false;
     in-out property <[PlRow]> pl-rows;
     in property <string> pl-count;
+    // note under the list (cap) and the read error
+    in property <string> pl-note;
+    in-out property <string> pl-error;
     // resume offer
     in-out property <bool> resume-open: false;
     in property <int> resume-n;
@@ -108,11 +111,25 @@ export component PlaylistPicker inherits Rectangle {
             Text { text: "Choose items"; color: Theme.text; font-size: 18px; font-weight: 700; }
             HorizontalLayout { spacing: Theme.s2;
                 Text { text: EngineState.pl-busy ? "Reading the playlist..." : EngineState.pl-count; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
-                Button { text: "Select all"; ghost: true; clicked => { EngineState.pl-all(); } }
-                Button { text: "None"; ghost: true; clicked => { EngineState.pl-none(); } }
+                if !EngineState.pl-busy && EngineState.pl-error == "": Button { text: "Select all"; ghost: true; clicked => { EngineState.pl-all(); } }
+                if !EngineState.pl-busy && EngineState.pl-error == "": Button { text: "None"; ghost: true; clicked => { EngineState.pl-none(); } }
             }
             Rectangle { height: 1px; background: Theme.line; }
-            Flickable {
+            if EngineState.pl-busy: VerticalLayout { vertical-stretch: 1; alignment: center; spacing: Theme.s3;
+                spin := Rectangle {
+                    property <float> ph: 0;
+                    init => { ph = 1; }
+                    animate ph { duration: 900ms; easing: linear; iteration-count: -1; }
+                    height: 28px;
+                    Icon { name: "arrow-clockwise"; size: 28px; tint: Theme.gray; rot: spin.ph * 360deg; }
+                }
+                Text { text: "Reading the playlist..."; color: Theme.gray; font-size: Theme.fs; horizontal-alignment: center; }
+            }
+            if !EngineState.pl-busy && EngineState.pl-error != "": VerticalLayout { vertical-stretch: 1; alignment: center;
+                Text { text: "Could not read the playlist. " + EngineState.pl-error; color: Theme.red-f; font-size: Theme.fs; wrap: word-wrap; horizontal-alignment: center; }
+            }
+            if !EngineState.pl-busy && EngineState.pl-note != "": Text { text: EngineState.pl-note; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; }
+            if !EngineState.pl-busy && EngineState.pl-error == "": Flickable {
                 vertical-stretch: 1; content-height: rows.preferred-height;
                 rows := VerticalLayout {
                     for r[n] in EngineState.pl-rows: Rectangle {
@@ -135,8 +152,8 @@ export component PlaylistPicker inherits Rectangle {
                 }
             }
             HorizontalLayout { spacing: Theme.s3; alignment: end;
-                Button { text: "Cancel"; clicked => { EngineState.pl-cancel(); } }
-                Button { text: "Add to queue"; icon: "download-simple"; primary: true; clicked => { EngineState.pl-confirm(); } }
+                Button { text: EngineState.pl-error != "" ? "Close" : "Cancel"; clicked => { EngineState.pl-cancel(); } }
+                if !EngineState.pl-busy && EngineState.pl-error == "": Button { text: "Add to queue"; icon: "download-simple"; primary: true; clicked => { EngineState.pl-confirm(); } }
             }
         }
     }
