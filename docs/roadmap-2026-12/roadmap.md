@@ -14,6 +14,7 @@ Releases run in the order shown. For the reasons, see [decisions.md](decisions.m
 | v0.6.0 Download engine | Subtitles and audio track. Scheduler. Playlist picker. Resume broken downloads. Per-channel presets. | Planned |
 | v0.7.0 Fun | Confetti. Sound packs. Achievement toasts. Mascot status line. Daily tip. Snow and Sakura themes. | Planned |
 | v0.8.0 Fun 2 | Wrapped yearly card. Random pick. Download race view. | Planned |
+| Later | Thumbnails for all sites. Show a picture in the queue and history rows for sites other than YouTube. | Planned |
 | Last (no version) | Spring animation pass over the whole UI. Overshoot curves and a few Rust spring timers. Shared Theme constants. A "Fun animations" switch. Reduce motion is respected. | Planned |
 
 ## Rules for every release
