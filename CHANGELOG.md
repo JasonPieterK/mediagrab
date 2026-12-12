@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5 - 2026-12-12
+### New
+- The Wrapped card has a new Heatwave look.
+### Fixed
+- The job detail panel stays on its job when a row above it is removed.
+- Channels and Surprise me use your cookies, so login-only channels load.
+
 ## 0.8.4 - 2026-12-12
 ### New
 - Updates download a small app-only installer instead of the full one.
