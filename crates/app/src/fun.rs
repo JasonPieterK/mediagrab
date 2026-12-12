@@ -75,9 +75,9 @@ pub fn init(ui: &MainWindow) {
         let w = w.clone();
         move || {
             let Some(ui) = w.upgrade() else { return };
-            let (exe, chans) = with(|a| {
+            let (exe, chans, ck) = with(|a| {
                 let c: Vec<String> = a.data.channels.iter().filter_map(|c| c.as_str().map(String::from)).collect();
-                (a.exe.clone(), c)
+                (a.exe.clone(), c, a.data.opts.cookies.clone())
             })
             .unwrap_or_default();
             let Some(exe) = exe else { return with(|a| toast(a, "yt-dlp was not found.")).unwrap_or(()) };
@@ -91,7 +91,7 @@ pub fn init(ui: &MainWindow) {
             crate::reset_search(&st);
             let w = w.clone();
             std::thread::spawn(move || {
-                let items: Vec<_> = chans.iter().flat_map(|c| ytdlp::channel_latest(&exe, c, 3)).collect();
+                let items: Vec<_> = chans.iter().flat_map(|c| ytdlp::channel_latest(&exe, c, 3, &ck)).collect();
                 let pick = fun::pick(&items, fun::random()).cloned();
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };

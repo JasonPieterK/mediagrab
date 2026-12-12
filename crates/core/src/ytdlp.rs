@@ -276,25 +276,15 @@ pub fn is_web_url(url: &str) -> bool {
     low.starts_with("https://") || low.starts_with("http://")
 }
 
-pub fn channel_latest(exe: &str, url: &str, count: u32) -> Vec<Item> {
+pub fn channel_latest(exe: &str, url: &str, count: u32, cookies: &str) -> Vec<Item> {
     // Channels come back from data.json, which anyone can edit.
     if !is_web_url(url) {
         return vec![];
     }
-    let n = count.to_string();
-    parse_items(&run(
-        exe,
-        &[
-            "--flat-playlist",
-            "--playlist-end",
-            &n,
-            "--print",
-            "%(id)s\t%(title)s",
-            "--",
-            url,
-        ],
-        90,
-    ))
+    let mut a: Vec<String> = ["--flat-playlist", "--playlist-end", &count.to_string()].map(String::from).into();
+    a.extend(cookie_args(cookies));
+    a.extend(["--print", "%(id)s\t%(title)s", "--", url].map(String::from));
+    parse_items(&run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 90))
 }
 
 /// A YouTube video id: 6 to 16 letters, digits, `_` or `-`.

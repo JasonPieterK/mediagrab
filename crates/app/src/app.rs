@@ -180,6 +180,14 @@ impl App {
             {
                 self.entries.remove(i);
                 self.model.remove(i);
+                // Keep the open detail panel on the same job when a row above it goes.
+                let sh = ui.global::<crate::Shell>();
+                let sel = sh.get_job_sel();
+                if sel == i as i32 {
+                    sh.set_job_sel(-1);
+                } else if sel > i as i32 {
+                    sh.set_job_sel(sel - 1);
+                }
             } else {
                 i += 1;
             }

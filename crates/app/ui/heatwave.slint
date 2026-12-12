@@ -1,0 +1,47 @@
+// "Heatwave" art: concentric arc bands rising from the bottom edge. The palette is fixed on every theme.
+// Bands get thinner and brighter toward the crown. Path cannot clip, so the parent Rectangle clips them.
+component Band inherits Path {
+    in property <float> r;
+    in property <float> sw;
+    in property <brush> ink;
+    private property <float> cx: root.width / 2px;
+    private property <float> cy: root.height / 1px;
+    viewbox-width: root.width / 1px;
+    viewbox-height: root.height / 1px;
+    commands: "M " + (cx - r) + " " + cy + " A " + r + " " + r + " 0 0 1 " + (cx + r) + " " + cy;
+    stroke: root.ink;
+    stroke-width: root.sw * 1px;
+}
+
+export component Heatwave inherits Rectangle {
+    private property <[color]> heat: [#4a3a9c, #8eb2ea, #6e8c3c, #d6f2ef, #f2d48c];
+    private property <float> w: root.width / 1px;
+    clip: true;
+    border-radius: 10px;
+    // Band i: the step shrinks from 8.5% to 3% of the width, so the radius has a closed form.
+    pure function step(i: int) -> float { w * (0.085 - 0.0055 * i) }
+    pure function radius(i: int) -> float { w * (0.75 - 0.085 * i + 0.00275 * i * (i - 1)) }
+    // Walk the 5 stops from the outer edge (i = 0) to the crown (i = 10).
+    pure function tone(i: int) -> color {
+        heat[Math.min(Math.floor(i * 0.4), 3)].mix(heat[Math.min(Math.floor(i * 0.4), 3) + 1], 1 - (i * 0.4 - Math.min(Math.floor(i * 0.4), 3)))
+    }
+    Rectangle {
+        x: (root.width - self.width) / 2; y: root.height - self.height / 2; width: root.width * 1.2; height: self.width;
+        background: @radial-gradient(circle, #f2d48c55 0%, #8eb2ea22 45%, transparent 70%);
+    }
+    for i in 11: Band {
+        width: root.width; height: root.height;
+        r: radius(i); sw: step(i) * 2.4; ink: tone(i).with-alpha(0.16);
+    }
+    for i in 11: Band {
+        width: root.width; height: root.height;
+        r: radius(i); sw: step(i) * 0.72;
+        ink: @linear-gradient(90deg, tone(i).darker(0.3) 0%, tone(i) 50%, tone(i).darker(0.3) 100%);
+    }
+    // Sun disc at the crown.
+    Rectangle {
+        x: (root.width - self.width) / 2; y: root.height - self.height / 2; width: radius(10) * 1.5 * 1px; height: self.width;
+        border-radius: self.width / 2;
+        background: @radial-gradient(circle, #f2d48c 0%, #f2d48c 55%, #d6f2ef 100%);
+    }
+}
