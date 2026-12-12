@@ -751,7 +751,7 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             let Some(ui) = w.upgrade() else { return };
             let text = ui.global::<AppState>().get_link_text().trim().to_string();
-            let (exe, chans) = with(|a| {
+            let (exe, chans, ck) = with(|a| {
                 if ytdlp::is_web_url(&text)
                     && !a.data.channels.iter().any(|c| c.as_str() == Some(&text))
                 {
@@ -766,6 +766,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         .iter()
                         .filter_map(|c| c.as_str().map(String::from))
                         .collect::<Vec<_>>(),
+                    a.data.opts.cookies.clone(),
                 )
             })
             .unwrap_or_default();
@@ -790,7 +791,7 @@ fn main() -> Result<(), slint::PlatformError> {
             std::thread::spawn(move || {
                 let items: Vec<_> = chans
                     .iter()
-                    .flat_map(|c| ytdlp::channel_latest(&exe, c, 8))
+                    .flat_map(|c| ytdlp::channel_latest(&exe, c, 8, &ck))
                     .collect();
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
