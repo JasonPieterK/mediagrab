@@ -1,16 +1,14 @@
 document.documentElement.classList.add('js');
 
 document.addEventListener('DOMContentLoaded', function () {
-  // Wrap each H1 word in a masked span. Text stays readable for screen readers.
+  // Wrap each H1 word in a masked span for the reveal. The words stay in the accessibility tree.
   var h1 = document.querySelector('h1');
   if (h1) {
     var text = h1.textContent.trim();
-    h1.setAttribute('aria-label', text);
     h1.textContent = '';
     text.split(/\s+/).forEach(function (word, i) {
       var w = document.createElement('span');
       w.className = 'w';
-      w.setAttribute('aria-hidden', 'true');
       var s = document.createElement('span');
       s.style.setProperty('--i', i);
       s.textContent = word;
@@ -67,8 +65,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var tablist = viewer.querySelector('.tabs');
 
   // 9. Tab autoplay. The CSS bar animation (6 s) drives timing: animationend advances the tab.
+  // Plays one full cycle through all tabs, then stops. Any user interaction stops it for good.
   if (!reduce && 'IntersectionObserver' in window) {
-    var autoOn = true, hovered = false, focused = false, seen = false;
+    var autoOn = true, hovered = false, focused = false, seen = false, advances = 0;
     var syncAuto = function () {
       if (!autoOn) return;
       if (hovered || focused || !seen || document.hidden) viewer.setAttribute('data-paused', '');
@@ -83,10 +82,13 @@ document.addEventListener('DOMContentLoaded', function () {
     viewer.addEventListener('pointerleave', function () { hovered = false; syncAuto(); });
     viewer.addEventListener('focusin', function () { focused = true; syncAuto(); });
     viewer.addEventListener('focusout', function (e) { focused = viewer.contains(e.relatedTarget); syncAuto(); });
-    tablist.addEventListener('click', stopAuto);
-    tablist.addEventListener('keydown', function (e) { if (e.key !== 'Tab') stopAuto(); });
+    ['click', 'pointerdown', 'keydown', 'focusin', 'wheel', 'touchstart'].forEach(function (type) {
+      viewer.addEventListener(type, stopAuto, { passive: true });
+    });
     tablist.addEventListener('animationend', function (e) {
       if (!autoOn || e.animationName !== 'tab-bar') return;
+      advances++;
+      if (advances >= tabs.length) stopAuto(); // last tab of the first cycle
       var n = (current + 1) % tabs.length;
       select(n, false);
       // Keep the active tab visible in the scrollable tab row on narrow screens.
@@ -201,6 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 document.addEventListener('DOMContentLoaded', function () {
   // Download button. The browser starts the real download; the fill is a short visual cue, not byte progress.
+  // Reduced motion: the done state waits 300 ms so the Starting text shows.
   var b = document.getElementById('dl');
   if (!b) return;
   var f = b.querySelector('.dl-fill'), live = document.getElementById('dl-live');
@@ -210,7 +213,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (b.dataset.state !== 'idle') { e.preventDefault(); return; }
     b.dataset.state = 'busy'; live.textContent = 'Download starting';
     [[0, .3], [400, .6], [800, .85], [1300, 1]].forEach(function (s) { setTimeout(function () { set(s[1]); }, calm ? 0 : s[0]); });
-    setTimeout(function () { b.dataset.state = 'done'; live.textContent = 'Download started'; }, calm ? 0 : 1700);
+    setTimeout(function () { b.dataset.state = 'done'; live.textContent = 'Download started'; }, calm ? 300 : 1700);
     setTimeout(function () { f.style.opacity = 0; b.dataset.state = 'idle'; setTimeout(function () { f.style.transition = 'none'; set(0); f.style.opacity = ''; f.offsetWidth; f.style.transition = ''; }, 200); }, calm ? 1800 : 3500);
   });
 });

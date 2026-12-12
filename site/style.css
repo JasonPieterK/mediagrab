@@ -11,7 +11,8 @@
   --font:"Segoe UI Variable Display","Segoe UI",ui-sans-serif,system-ui,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:88px}
+html{scroll-padding-top:88px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 html.lenis,html.lenis body{height:auto}
 html.lenis{scroll-padding-top:0}
 .lenis.lenis-smooth{scroll-behavior:auto!important}
@@ -67,8 +68,6 @@ h1 .w>span{display:inline-block}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none;border:1px solid transparent;transition:background-color 200ms var(--ease),border-color 200ms var(--ease),transform 200ms var(--ease),box-shadow 200ms var(--ease)}
 .btn:hover{transition-duration:140ms}
 .btn:active{transform:scale(.97);transition-duration:160ms;transition-timing-function:ease-out}
-.btn-light{background:#fff;color:#191919}
-.btn-light:hover{background:#dbeafe}
 .btn-dark{background:rgba(10,10,10,.8);color:#fff;border-color:rgba(255,255,255,.2)}
 .btn-dark:hover{background:#000;border-color:rgba(255,255,255,.4)}
 .btn-accent{background:var(--accent-text);color:#fff}
@@ -77,7 +76,7 @@ h1 .w>span{display:inline-block}
 /* viewer */
 .work-p{width:min(1040px,100%);margin-top:56px}
 .work{width:100%}
-.tabs{position:relative;display:flex;gap:6px;justify-content:center;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:none}
+.tabs{position:relative;display:flex;gap:6px;justify-content:center;overflow-x:auto;padding:6px 6px 14px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{position:relative;font:500 15px var(--font);min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(10,10,10,.45);color:#d6d8da;cursor:pointer;white-space:nowrap;transition:background-color 200ms var(--ease),color 200ms var(--ease),border-color 200ms var(--ease)}
 .tab:hover{background:rgba(255,255,255,.14);color:#fff;transition-duration:140ms}
@@ -156,7 +155,8 @@ details[data-closing] .chev{transform:none}
 
 /* mobile */
 @media (max-width:860px){
-  .nav-links{display:none}
+  .nav-links a{padding:0 8px;font-size:14px;white-space:nowrap}
+  .nav-links .nav-x{display:none}
   .nav{gap:16px}
   .steps,.pair{grid-template-columns:1fr}
   .bento{grid-template-columns:1fr}
@@ -167,13 +167,22 @@ details[data-closing] .chev{transform:none}
   .hero{padding-top:112px}
   .tabs{justify-content:flex-start}
 }
+@media (max-width:480px){
+  .nav-wrap{padding:0 8px}
+  .nav{gap:10px;padding-left:12px}
+  .nav-links a{padding:0 6px}
+  .nav-dl{padding:0 14px}
+}
 @media (max-width:860px) and (prefers-reduced-motion:no-preference){
   html.js .pair .card:first-child{translate:0 calc(var(--sp,0)*-2%)}
   html.js .pair .card:last-child{translate:0 calc(var(--sp,0)*2%)}
 }
 @media (hover:hover) and (pointer:fine){
+  .bento .card:hover{box-shadow:0 0 0 1px rgba(35,131,226,.35),var(--shadow)}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   .card:hover{transform:translateY(-2px);transition-duration:140ms}
-  .bento .card:hover{transform:translateY(-3px);box-shadow:0 0 0 1px rgba(35,131,226,.35),var(--shadow)}
+  .bento .card:hover{transform:translateY(-3px)}
   .shotcard:hover img{transform:scale(1.02);transition-duration:140ms}
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
@@ -214,10 +223,6 @@ details[data-closing] .chev{transform:none}
   html.js .step-n .ring{stroke-dashoffset:100.5}
   html.js .card.in .step-n .ring{stroke-dashoffset:0;transition:stroke-dashoffset 900ms var(--ease-out-expo) 150ms}
 
-  /* 4 sheen */
-  .btn-light{position:relative;overflow:hidden}
-  html.js .btn-light::after{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(35,131,226,.18),rgba(255,255,255,0));transform:translateX(-120%);animation:sheen .9s var(--ease-in-out) 1.2s both}
-
   /* 5 nav */
   .nav{transition:background-color 200ms var(--ease),box-shadow 200ms var(--ease)}
   html.js .nav::after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:2px;border-radius:2px;background:#2383e2;transform:scaleX(var(--page-p,0));transform-origin:left;pointer-events:none}
@@ -257,7 +262,6 @@ details[data-closing] .chev{transform:none}
 @keyframes dim{to{opacity:.55}}
 @keyframes tab-swap{from{opacity:0;transform:translateY(6px)}}
 @keyframes fs-ember{from{opacity:.7;transform:translateX(-50%) scale(.9)}to{opacity:1;transform:translateX(-50%) scale(1.1)}}
-@keyframes sheen{from{transform:translateX(-120%)}to{transform:translateX(220%)}}
 @keyframes tab-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
