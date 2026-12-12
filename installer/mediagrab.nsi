@@ -156,10 +156,8 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
-  ; The in-app updater passes /S /UPDATE: start the new version again. A plain /S install does not.
-  ${GetParameters} $0
-  ${GetOptions} $0 "/UPDATE" $1
-  ${IfNot} ${Errors}
+  ; A silent install is an in-app update (older versions pass only /S): start the app again.
+  ${If} ${Silent}
     Exec '"$INSTDIR\mediagrab.exe"'
   ${EndIf}
 SectionEnd
