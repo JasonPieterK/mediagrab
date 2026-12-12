@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6 - 2026-12-12
+### Fixed
+- The app opens again by itself after an update.
+
 ## 0.8.5 - 2026-12-12
 ### New
 - The Wrapped card has a new Heatwave look.
