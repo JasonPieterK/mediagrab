@@ -1,13 +1,20 @@
 // "Your year" card dialog. The card is a fixed size so it can be saved as an image.
+// Heat palette is fixed on every theme; only the dark base takes a light tint from the theme accent.
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Button } from "components.slint";
+import { AppState } from "state.slint";
 import { WrappedState } from "funstate.slint";
+import { Heatwave } from "heatwave.slint";
 
 export component WrappedDialog inherits Rectangle {
     // Fires after close so the window can put focus back on its content.
     callback closed();
     function close() { WrappedState.open = false; root.closed(); }
+    private property <color> base: Theme.acc-def.mix(#120d24, 0.1);
+    private property <color> panel: base.with-alpha(0.88);
+    private property <color> cream: #f2d48c;
+    private property <color> mint: #d6f2ef;
     visible: self.opacity > 0;
     opacity: WrappedState.open ? 1 : 0;
     animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
@@ -26,24 +33,62 @@ export component WrappedDialog inherits Rectangle {
         TouchArea { }
         Rectangle {
             y: 0; height: WrappedState.card-h;
-            Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
             accessible-role: groupbox;
             accessible-label: "Your " + WrappedState.year + " on MediaGrab";
-            Rectangle { x: Theme.r3; y: 0; width: parent.width - 2 * Theme.r3; height: 4px; background: Theme.acc; }
-            Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: 12px; font-weight: 600; }
-            Text { x: Theme.s5; y: Theme.s5 + 18px; text: "Your " + WrappedState.year; color: Theme.text; font-size: 28px; font-weight: 700; }
-            for s[n] in WrappedState.stats: Rectangle {
-                x: Theme.s5 + mod(n, 3) * (160px + Theme.s4); y: 96px + floor(n / 3) * (88px + Theme.s3);
-                width: 160px; height: 88px;
-                Squircle { radius: Theme.r2; background: Theme.hover; }
-                VerticalLayout {
-                    padding: Theme.s3; spacing: Theme.s1; alignment: center;
-                    // Fixed sizes: the saved image must not change with the text size setting.
-                    Text { text: s.label; color: Theme.gray; font-size: 12px; overflow: elide; }
-                    Text { text: s.value; color: Theme.text; font-size: s.value.character-count > 10 ? 15px : 20px; font-weight: 700; overflow: elide; }
-                    Text { text: s.sub; color: Theme.muted; font-size: 12px; overflow: elide; }
+            Squircle { radius: Theme.r3; background: base; }
+            Heatwave { }
+            // Type is fixed in px: the card must look the same at any text scale.
+            VerticalLayout {
+                padding: Theme.s5; spacing: Theme.s1;
+                Text { text: "MEDIAGRAB WRAPPED"; color: mint; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; }
+                Rectangle {
+                    height: 76px;
+                    Text { width: parent.width; height: parent.height; text: WrappedState.year; color: cream; font-size: 72px; font-weight: 800; vertical-alignment: center; }
+                }
+                Rectangle {
+                    height: 56px;
+                    Text { width: parent.width; height: parent.height; text: WrappedState.stats[0].value; color: #ffffff; font-size: 56px; font-weight: 800; vertical-alignment: center; overflow: elide; }
+                }
+                Text { text: WrappedState.stats[0].label + " " + WrappedState.stats[0].sub; color: mint; font-size: 15px; font-weight: 600; overflow: elide; }
+                Rectangle { height: Theme.s3; }
+                // 2 x 2 grid: stats 1 to 4 (stat 0 is the headline).
+                Rectangle {
+                    height: 2 * 72px + Theme.s3;
+                    private property <length> cw: (self.width - Theme.s3) / 2;
+                    for s[n] in WrappedState.stats: Rectangle { if n >= 1 && n <= 4: Rectangle {
+                        x: mod(n - 1, 2) * (cw + Theme.s3); y: floor((n - 1) / 2) * (72px + Theme.s3);
+                        width: cw; height: 72px;
+                        Squircle { radius: Theme.r3; background: panel; border-width: 1px; border-color: #ffffff26; }
+                        VerticalLayout {
+                            padding: Theme.s3; spacing: 0px; alignment: center;
+                            Text { text: s.label; color: mint; font-size: 12px; overflow: elide; }
+                            Text { text: s.value; color: #ffffff; font-size: 22px; font-weight: 700; overflow: elide; }
+                            Text { text: s.sub; color: cream; font-size: 12px; overflow: elide; }
+                        }
+                    } }
+                }
+                Rectangle { height: Theme.s3; }
+                // Earned badges, first 4 that fit. Chips have a fixed width and the row clips the rest.
+                HorizontalLayout {
+                    spacing: 0px; alignment: start;
+                    // Unearned badges take no width, so there are no gaps between chips.
+                    for b in AppState.badges: Rectangle {
+                        width: b.got ? (WrappedState.card-w - 2 * Theme.s5 + Theme.s2) / 4 : 0px; height: 40px;
+                        if b.got: Rectangle {
+                            width: parent.width - Theme.s2;
+                            Squircle { radius: Theme.r3; background: panel; border-width: 1px; border-color: cream.with-alpha(0.5); }
+                            Text { x: Theme.s2; width: parent.width - 2 * Theme.s2; height: parent.height; text: b.name; color: cream; font-size: 12px; font-weight: 700; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+                Rectangle {
+                    height: 24px;
+                    Squircle { width: ft.preferred-width + 2 * Theme.s3; radius: Theme.r3; background: panel; }
+                    ft := Text { x: Theme.s3; height: parent.height; text: "MediaGrab"; color: cream; font-size: 12px; font-weight: 700; vertical-alignment: center; }
                 }
             }
+            Squircle { radius: Theme.r3; border-width: 1px; border-color: #ffffff26; }
         }
         HorizontalLayout {
             y: WrappedState.card-h + Theme.s3; height: 40px; spacing: Theme.s2; alignment: end;
