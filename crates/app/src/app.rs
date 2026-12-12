@@ -34,6 +34,8 @@ pub struct Entry {
     /// "Download again" was chosen. Kept so a manual retry skips the archive too.
     force: bool,
     gone: Option<Instant>,
+    /// Ticked in bulk select mode.
+    pick: bool,
 }
 
 pub struct App {
@@ -104,6 +106,7 @@ impl App {
             shared: None,
             force: false,
             gone: None,
+            pick: false,
         });
         self.model.push(JobItem::default());
         crate::engine::queued(self, url);
@@ -243,7 +246,6 @@ impl App {
         self.done_ok |= e.st == St::Done;
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
-        let mut badges = vec![];
         // A playlist with one private video fails, but its other files are saved.
         if !snap.files.is_empty() {
             store::record(
@@ -253,12 +255,6 @@ impl App {
                 mode.as_str(),
                 playlists,
             );
-            if ok && !snap.skipped {
-                badges = mediagrab_core::badges::award(&mut self.data, store::local_hour());
-                if !badges.is_empty() {
-                    let _ = store::save(&self.dir, &self.data);
-                }
-            }
             if mode == Mode::Mp4 && self.data.opts.subs.burn && !self.data.opts.subs.lang.is_empty()
             {
                 let paths = snap.files.iter().map(|f| f.path.clone()).collect();
@@ -282,8 +278,7 @@ impl App {
         }
         system::play_chime(&self.data.chime, ok);
         let msg = if ok {
-            let b = if badges.is_empty() { String::new() } else { format!(". Badge: {}", badges.join(", ")) };
-            format!("Done: {}{b}", snap.title)
+            format!("Done: {}", snap.title)
         } else {
             format!("Failed: {}", snap.title)
         };
@@ -341,6 +336,7 @@ impl App {
             opened: e.seen,
             removing: e.gone.is_some(),
             fast: live > 1 && bps(e) >= top,
+            sel: e.pick,
             path: match e.st {
                 St::Done => s
                     .files
@@ -370,6 +366,7 @@ impl App {
         st.set_n_running(n(&|e| e.st == St::Running && !e.snap.paused));
         st.set_n_paused(n(&|e| e.st == St::Running && e.snap.paused));
         st.set_n_failed(n(&|e| e.st == St::Error));
+        st.set_n_sel(n(&|e| e.pick && e.gone.is_none()));
         st.set_running(self.running);
         crate::shell::detail(self, ui);
     }
@@ -412,6 +409,62 @@ impl App {
             // A thread, so a busy lock delays the click but never drops it.
             std::thread::spawn(move || lock(&j).toggle_pause());
         }
+    }
+    /// Bulk select: tick or untick one row.
+    pub fn toggle_sel(&mut self, i: usize) {
+        if let Some(e) = self.entries.get_mut(i) {
+            e.pick = !e.pick;
+        }
+        self.sync_now();
+    }
+    /// Tick every row that is not leaving, or clear all ticks.
+    pub fn set_sel(&mut self, on: bool) {
+        for e in &mut self.entries {
+            e.pick = on && e.gone.is_none();
+        }
+        self.sync_now();
+    }
+    /// Leave select mode and drop all ticks.
+    pub fn exit_sel(&mut self) {
+        for e in &mut self.entries {
+            e.pick = false;
+        }
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<AppState>().set_sel_mode(false);
+        }
+        self.sync_now();
+    }
+    fn sync_now(&mut self) {
+        if let Some(ui) = self.ui.upgrade() {
+            self.sync(&ui);
+        }
+    }
+    fn picked(&self, f: impl Fn(&Entry) -> bool) -> Vec<usize> {
+        (0..self.entries.len())
+            .filter(|&i| self.entries[i].pick && self.entries[i].gone.is_none() && f(&self.entries[i]))
+            .collect()
+    }
+    /// Pause the ticked rows that run, or resume the ticked rows that are paused.
+    pub fn bulk_pause(&mut self, resume: bool) {
+        for i in self.picked(|e| e.st == St::Running && e.snap.paused == resume) {
+            self.pause(i);
+        }
+    }
+    pub fn bulk_retry(&mut self) {
+        for i in self.picked(|e| e.st == St::Error) {
+            self.retry(i);
+        }
+    }
+    /// Cancel the ticked rows (running ones are killed) and remove them.
+    pub fn bulk_remove(&mut self) {
+        for i in self.picked(|_| true) {
+            self.remove(i);
+        }
+        if !self.entries.iter().any(|e| matches!(e.st, St::Queued | St::Running) && e.gone.is_none()) {
+            self.running = false;
+            self.done_ok = false;
+        }
+        self.sync_now();
     }
     /// Pause only: rows that are already paused stay paused.
     pub fn pause_all(&mut self) {

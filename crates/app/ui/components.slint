@@ -373,3 +373,22 @@ export component Hop inherits Rectangle {
     }
     ht := TouchArea { }
 }
+
+// Checkbox for bulk select. Space or Enter toggles when focused.
+export component SelBox inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    callback toggled();
+    width: 20px; height: 20px; border-radius: 5px; border-width: 2px;
+    border-color: on ? Theme.acc : Theme.gray;
+    background: on ? Theme.acc : transparent;
+    animate background { duration: Theme.t(120ms); easing: Theme.curve; }
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+    Icon { name: "check"; size: 12px; tint: Theme.on-acc; visible: root.on; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+    Focus { radius: 5px; act => { root.toggled(); } }
+    TouchArea { clicked => { root.toggled(); } }
+}

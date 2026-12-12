@@ -3,7 +3,7 @@ import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Icon, IconButton, Button, Card, Focus } from "components.slint";
 import { Toast } from "rows.slint";
-import { AppState, JobItem, HistItem, BadgeItem, PresetItem, ResultItem } from "state.slint";
+import { AppState, JobItem, HistItem, PresetItem, ResultItem } from "state.slint";
 import { HomeScreen } from "home.slint";
 import { OptionsScreen } from "options.slint";
 import { ProgressScreen } from "progress.slint";
@@ -17,7 +17,7 @@ import { Confetti, Mascot } from "fun.slint";
 import { WrappedDialog } from "wrapped.slint";
 import { FunState, WrappedState, WrapStat } from "funstate.slint";
 export { MiniPlayer } from "mini.slint";
-export { AppState, Theme, JobItem, HistItem, BadgeItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow, FunState, WrappedState, WrapStat }
+export { AppState, Theme, JobItem, HistItem, PresetItem, ResultItem, Shell, PalItem, LibState, EngineState, PlRow, CpRow, FunState, WrappedState, WrapStat }
 
 component NavItem inherits Rectangle {
     in property <string> icon; in property <string> text; in property <string> count; in property <bool> on;
@@ -209,6 +209,7 @@ export component MainWindow inherits Window {
               // A click on empty space leaves no focus; take it so Ctrl+V still works.
               TouchArea { clicked => { ks.focus(); } }
               key-pressed(e) => {
+                  if e.text == Key.Escape && (AppState.sel-mode || LibState.hist-sel-mode) { if AppState.sel-mode { AppState.sel-exit(); } if LibState.hist-sel-mode { LibState.hist-sel-exit(); } return accept; }
                   if e.modifiers.control && (e.text == "k" || e.text == "K") { Shell.pal-open = true; return accept; }
                   if e.modifiers.control && (e.text == "v" || e.text == "V") {
                       root.go(0); AppState.paste(); AppState.paste-tick += 1; return accept;

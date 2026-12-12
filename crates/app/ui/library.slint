@@ -9,6 +9,12 @@ export global LibState {
     in-out property <string> hist-q;
     in-out property <int> hist-fmt;
     in-out property <int> hist-days;
+    // bulk select on History: mode flag, ticked count, delete needs a second click
+    in-out property <bool> hist-sel-mode: false;
+    in property <int> hist-n-sel;
+    in property <bool> hist-arm: false;
+    callback hist-toggle(int); callback hist-sel-all(); callback hist-sel-none(); callback hist-sel-exit();
+    callback hist-open-sel(); callback hist-redo-sel(); callback hist-remove-sel(); callback hist-delete-sel();
     callback hist-changed();
     callback hist-remove(int);
     callback hist-again(int);

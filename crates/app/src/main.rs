@@ -123,6 +123,7 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
                 size: size_text(h.size).into(),
                 path: h.path.as_str().into(),
                 idx: i as i32,
+                sel: library_ui::hist_picked(&h.path),
             }
         })
         .collect();
@@ -144,21 +145,13 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
     } else {
         st.set_hist(ModelRc::new(VecModel::from(hist)));
     }
+    let n_sel = st.get_hist().iter().filter(|h| h.sel).count();
+    lib.set_hist_n_sel(n_sel as i32);
     let s = &a.data.stats;
     st.set_st_files(s.files as i32);
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
     st.set_st_lists(s.playlists as i32);
     st.set_tip(store::tip_of_the_day().into());
-    let got: Vec<BadgeItem> = mediagrab_core::badges::ALL
-        .iter()
-        .map(|b| BadgeItem {
-            id: b.0.into(),
-            name: b.1.into(),
-            desc: b.2.into(),
-            got: a.data.badges.iter().any(|x| x == b.0),
-        })
-        .collect();
-    st.set_badges(ModelRc::new(VecModel::from(got)));
 }
 
 fn open(p: &Path) {
@@ -591,6 +584,30 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     st.on_retry_job(|i| {
         with(|a| a.retry(i as usize));
+    });
+    st.on_toggle_sel(|i| {
+        with(|a| a.toggle_sel(i as usize));
+    });
+    st.on_sel_all(|| {
+        with(|a| a.set_sel(true));
+    });
+    st.on_sel_none(|| {
+        with(|a| a.set_sel(false));
+    });
+    st.on_sel_exit(|| {
+        with(|a| a.exit_sel());
+    });
+    st.on_bulk_pause(|| {
+        with(|a| a.bulk_pause(false));
+    });
+    st.on_bulk_resume(|| {
+        with(|a| a.bulk_pause(true));
+    });
+    st.on_bulk_retry(|| {
+        with(|a| a.bulk_retry());
+    });
+    st.on_bulk_remove(|| {
+        with(|a| a.bulk_remove());
     });
     st.on_pause_all(|| {
         with(|a| a.pause_all());
