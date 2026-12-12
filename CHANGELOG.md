@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.7 - 2026-12-12
+### New
+- A bulk manager for the Queue and History: select many rows, then pause, retry, remove, re-download or delete.
+- A Start button on the Queue screen.
+- More MP3 bitrates (up to 320k, down to 64k) and video heights (4K down to 144p).
+- Parallel downloads go up to 32.
+- The playlist picker shows a sliding bar while it reads.
+### Changed
+- Playlist links always download the whole list. The Playlist switch is gone.
+- Badges and the streak are removed.
+- The Trim hint explains the field.
+
 ## 0.8.6 - 2026-12-12
 ### Fixed
 - The app opens again by itself after an update.
