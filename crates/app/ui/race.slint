@@ -40,7 +40,7 @@ component Lane inherits Rectangle {
 
 export component RaceView inherits Card {
     VerticalLayout {
-        if AppState.n-running + AppState.n-paused == 0: Rectangle { height: 72px; Text { text: "No running downloads. Start one to see the race."; color: Theme.muted; font-size: Theme.fs; } }
+        if AppState.n-running + AppState.n-paused == 0: Rectangle { height: 72px; Text { text: "No running downloads. Start one to see the race."; color: Theme.muted; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; } }
         for j in AppState.jobs: Lane { job: j; }
     }
 }

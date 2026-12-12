@@ -82,10 +82,8 @@ pub fn write_args(input: &str, out: &str, t: &Tags, cover: Option<&str>) -> Vec<
 /// Writes to a temp file next to `file`, then replaces `file`.
 pub fn write_tags(ffmpeg: &Path, file: &Path, t: &Tags, cover: Option<&str>) -> Result<(), String> {
     let name = file.to_string_lossy();
-    let tmp = match name.rfind('.') {
-        Some(i) => format!("{}.tagtmp{}", &name[..i], &name[i..]),
-        None => format!("{name}.tagtmp"),
-    };
+    let tmp = tmp_path(file);
+    let tmp = tmp.to_string_lossy().into_owned();
     let cover = cover.filter(|_| cover_ok(&name));
     let out = cmd(ffmpeg)
         .args(write_args(&name, &tmp, t, cover))
@@ -95,7 +93,17 @@ pub fn write_tags(ffmpeg: &Path, file: &Path, t: &Tags, cover: Option<&str>) -> 
         let _ = std::fs::remove_file(&tmp);
         return Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("ffmpeg failed").into());
     }
-    std::fs::rename(&tmp, file).map_err(|e| e.to_string())
+    std::fs::rename(&tmp, file).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
+/// "a.tagtmp.mp3" beside "a.mp3". Only the file name changes, so dotted folders are safe.
+fn tmp_path(file: &Path) -> PathBuf {
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = file.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    file.with_file_name(format!("{stem}.tagtmp{ext}"))
 }
 
 /// Windows picker for a cover image. Blocks until closed. None if cancelled or not Windows.
@@ -131,6 +139,11 @@ mod tests {
         assert!(a.contains(&"album=".to_string()) && a.last().unwrap() == "out.mp3");
         let c = write_args("in.mp3", "out.mp3", &t, Some("c.jpg"));
         assert!(c.windows(2).any(|w| w == ["-map", "1:v"]) && c.contains(&"attached_pic".to_string()));
+    }
+    #[test]
+    fn temp_name_keeps_folder_and_ext() {
+        assert_eq!(tmp_path(Path::new("C:/my.dir/song")), Path::new("C:/my.dir/song.tagtmp"));
+        assert_eq!(tmp_path(Path::new("C:/my.dir/a.b.mp3")), Path::new("C:/my.dir/a.b.tagtmp.mp3"));
     }
     #[test]
     fn cover_only_for_supported() {

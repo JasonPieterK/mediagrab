@@ -5,7 +5,7 @@ use crate::store::{day_string, Entry};
 /// Indexes into `h` that match. `fmt`: "" all, "OTHER" not MP3/MP4/FLAC, else the upper case format. `days` 0 = all.
 pub fn filter_history(h: &[Entry], q: &str, fmt: &str, days: u32, today: i64) -> Vec<usize> {
     let q = q.trim().to_lowercase();
-    let cutoff = day_string(today - i64::from(days));
+    let cutoff = day_string(today - i64::from(days.max(1)) + 1); // today counts as day 1
     (0..h.len())
         .filter(|&i| {
             let e = &h[i];
@@ -28,12 +28,12 @@ fn key(url: &str) -> String {
     let id = |s: &str| s.split(['&', '?', '/', '#']).next().unwrap_or("").to_string();
     if u.contains("youtu") {
         for p in ["youtu.be/", "/shorts/", "/embed/"] {
-            if let Some(r) = u.split(p).nth(1) {
-                return id(r);
+            if let Some(r) = u.split(p).nth(1).map(id).filter(|i| !i.is_empty()) {
+                return r;
             }
         }
-        if let Some(r) = u.split(['?', '&']).find_map(|kv| kv.strip_prefix("v=")) {
-            return id(r);
+        if let Some(r) = u.split(['?', '&']).find_map(|kv| kv.strip_prefix("v=")).map(id).filter(|i| !i.is_empty()) {
+            return r;
         }
     }
     u.trim_end_matches('/').to_string()
@@ -42,6 +42,9 @@ fn key(url: &str) -> String {
 /// Index of the history entry for the same link or video id.
 pub fn find_dup(h: &[Entry], url: &str) -> Option<usize> {
     let k = key(url);
+    if k.is_empty() {
+        return None;
+    }
     h.iter().position(|e| key(&e.url) == k)
 }
 
@@ -175,6 +178,10 @@ mod tests {
         assert_eq!(filter_history(&h, "", "MP4", 0, T), vec![1]);
         assert_eq!(filter_history(&h, "", "OTHER", 0, T), vec![2]);
         assert_eq!(filter_history(&h, "", "", 7, T), vec![0]);
+        // 7 days = today and the 6 days before it: 03-06 stays, 03-05 goes.
+        let h2 = vec![e("a", "x", "MP3", "2024-03-06"), e("b", "y", "MP3", "2024-03-05")];
+        assert_eq!(filter_history(&h2, "", "", 7, T), vec![0]);
+        assert_eq!(filter_history(&h2, "", "", 1, T), Vec::<usize>::new());
         assert_eq!(filter_history(&h, "", "", 30, T), vec![0, 1]);
         assert_eq!(filter_history(&h, "red", "MP3", 0, T), Vec::<usize>::new());
     }
@@ -185,6 +192,11 @@ mod tests {
         assert_eq!(find_dup(&h, "https://www.youtube.com/watch?v=bbb&list=x"), Some(1));
         assert_eq!(find_dup(&h, "https://x.com/p/"), Some(2));
         assert_eq!(find_dup(&h, "https://youtu.be/zzz"), None);
+        // An empty id is not a shared key.
+        let h = vec![e("https://youtu.be/", "a", "MP3", ""), e("https://youtu.be/?x=1", "b", "MP3", "")];
+        assert_eq!(find_dup(&h, "https://youtu.be/"), Some(0));
+        assert_eq!(find_dup(&h, "https://www.youtube.com/watch?v="), None);
+        assert_eq!(find_dup(&h, ""), None);
     }
     #[test]
     fn prefix() {

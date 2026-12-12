@@ -57,19 +57,58 @@ pub fn ps_quote(s: &str) -> String {
     o
 }
 
-/// Show a balloon notification. Does nothing outside Windows.
+/// Toast throttle: (a toast process is alive, latest message waiting).
+type ToastState = (bool, Option<String>);
+
+/// Message to show now, or None when one is running (the newest message waits its turn).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn toast_request(st: &mut ToastState, msg: &str) -> Option<String> {
+    if st.0 {
+        st.1 = Some(msg.to_string());
+        None
+    } else {
+        st.0 = true;
+        Some(msg.to_string())
+    }
+}
+
+/// Called when the toast process ended. Gives the waiting message, if any.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn toast_done(st: &mut ToastState) -> Option<String> {
+    let next = st.1.take();
+    st.0 = next.is_some();
+    next
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+static TOAST: std::sync::Mutex<ToastState> = std::sync::Mutex::new((false, None));
+
+/// Show a balloon notification. One PowerShell at a time; newer messages replace waiting ones.
+/// Does nothing outside Windows.
 pub fn toast(message: &str) {
     #[cfg(windows)]
     {
-        let script = format!(
-            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$n=New-Object System.Windows.Forms.NotifyIcon;\
-             $n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;\
-             $n.ShowBalloonTip(5000,'Grab media',{},[System.Windows.Forms.ToolTipIcon]::None);Start-Sleep 6;$n.Dispose()",
-            ps_quote(message)
-        );
-        let _ = hidden("powershell")
-            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
-            .spawn();
+        let lock = || TOAST.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(msg) = toast_request(&mut lock(), message) else { return };
+        std::thread::spawn(move || {
+            let mut msg = msg;
+            loop {
+                let script = format!(
+                    "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$n=New-Object System.Windows.Forms.NotifyIcon;                     $n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;                     $n.ShowBalloonTip(5000,'Grab media',{},[System.Windows.Forms.ToolTipIcon]::None);Start-Sleep 6;$n.Dispose()",
+                    ps_quote(&msg)
+                );
+                if let Ok(mut c) = hidden("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+                    .spawn()
+                {
+                    let _ = c.wait();
+                }
+                match toast_done(&mut lock()) {
+                    Some(m) => msg = m,
+                    None => return,
+                }
+            }
+        });
     }
     #[cfg(not(windows))]
     let _ = message;
@@ -145,17 +184,48 @@ fn field(s: &str) -> String {
     }
 }
 
-/// Write history as CSV with UTF-8 BOM.
-pub fn export_csv(history: &[crate::store::Entry], path: &Path) -> std::io::Result<()> {
-    let mut f = std::fs::File::create(path)?;
-    f.write_all(b"\xEF\xBB\xBFdate,format,title,size_bytes,url,file\r\n")?;
-    for h in history {
-        let size = h.size.to_string();
-        let cols = [&h.date, &h.fmt, &h.title, &size, &h.url, &h.path];
-        let line: Vec<_> = cols.iter().map(|c| field(c)).collect();
-        write!(f, "{}\r\n", line.join(","))?;
+/// "a.csv" -> "a (1).csv", "a (2).csv" ... the first name that is free. `want` itself when free.
+pub fn free_name(want: &Path) -> std::path::PathBuf {
+    let stem = want.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let ext = want.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let mut p = want.to_path_buf();
+    for n in 1..10_000 {
+        if !p.exists() {
+            break;
+        }
+        p = want.with_file_name(format!("{stem} ({n}){ext}"));
     }
-    Ok(())
+    p
+}
+
+/// Move a finished temp file to `want`, or to a numbered name when `want` exists. Returns the final path.
+pub fn place_unique(tmp: &Path, want: &Path) -> std::io::Result<std::path::PathBuf> {
+    let to = free_name(want);
+    std::fs::rename(tmp, &to).inspect_err(|_| {
+        let _ = std::fs::remove_file(tmp);
+    })?;
+    Ok(to)
+}
+
+/// Write history as CSV with UTF-8 BOM. Never overwrites: a taken name gets a number. Returns the path used.
+pub fn export_csv(history: &[crate::store::Entry], path: &Path) -> std::io::Result<std::path::PathBuf> {
+    let tmp = path.with_file_name(format!("{}.{}.tmp", path.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    let write = || -> std::io::Result<()> {
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        f.write_all(b"\xEF\xBB\xBFdate,format,title,size_bytes,url,file\r\n")?;
+        for h in history {
+            let size = h.size.to_string();
+            let cols = [&h.date, &h.fmt, &h.title, &size, &h.url, &h.path];
+            let line: Vec<_> = cols.iter().map(|c| field(c)).collect();
+            write!(f, "{}\r\n", line.join(","))?;
+        }
+        f.into_inner().map_err(|e| e.into_error())?.sync_all()
+    };
+    if let Err(e) = write() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    place_unique(&tmp, path)
 }
 
 #[cfg(test)]
@@ -174,11 +244,29 @@ mod tests {
             path: "p".into(),
             ..Default::default()
         };
-        export_csv(&[r], &p).unwrap();
+        let q = export_csv(&[r.clone()], &p).unwrap();
+        assert_eq!(q, p);
         let t = std::fs::read(&p).unwrap();
+        // A second export keeps the first file.
+        let q2 = export_csv(&[r], &p).unwrap();
+        assert_ne!(q2, p);
+        assert!(q2.to_string_lossy().ends_with(" (1).csv") && std::fs::read(&p).unwrap() == t);
         let _ = std::fs::remove_file(&p);
+        let _ = std::fs::remove_file(&q2);
         assert!(t.starts_with(b"\xEF\xBB\xBFdate,format"));
         assert!(String::from_utf8_lossy(&t).contains("d,mp3,\"a,\"\"b\"\"\",5,u,p\r\n"));
+    }
+
+    #[test]
+    fn toast_keeps_one_process_and_latest_message() {
+        let mut st: ToastState = (false, None);
+        assert_eq!(toast_request(&mut st, "a").as_deref(), Some("a"));
+        assert_eq!(toast_request(&mut st, "b"), None);
+        assert_eq!(toast_request(&mut st, "c"), None);
+        assert_eq!(toast_done(&mut st).as_deref(), Some("c"));
+        assert!(st.0);
+        assert_eq!(toast_done(&mut st), None);
+        assert!(!st.0);
     }
 
     #[test]

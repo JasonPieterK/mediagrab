@@ -6,6 +6,14 @@ use std::path::{Path, PathBuf};
 #[cfg(not(windows))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Newest entries kept in history.
+pub const HISTORY_MAX: usize = 5000;
+/// Keys that belong to a `Data` field. `extra` must never hold them.
+const KNOWN: [&str; 17] = [
+    "theme", "chime", "history", "presets", "channels", "badges", "opts", "stats", "sched", "pending",
+    "chan_presets", "seen_version", "whats_new_off", "accent", "text_pct", "win", "race_view",
+];
+
 const TIPS: [&str; 10] = [
     "Open the action list on the first screen to see every action.",
     "Turn on clipboard watch. Copy links and they queue themselves.",
@@ -24,8 +32,6 @@ const TIPS: [&str; 10] = [
 pub struct Stats {
     pub files: u64,
     pub bytes: u64,
-    pub streak: u64,
-    pub last_day: String,
     pub playlists: u64,
 }
 
@@ -182,8 +188,24 @@ pub fn parse_lenient(text: &str) -> Option<Data> {
     field_or(&mut m, "badges", &mut d.badges);
     field_or(&mut m, "seen_version", &mut d.seen_version);
     field_or(&mut m, "whats_new_off", &mut d.whats_new_off);
+    field_or(&mut m, "accent", &mut d.accent);
+    field_or(&mut m, "text_pct", &mut d.text_pct);
+    field_or(&mut m, "race_view", &mut d.race_view);
+    if let Some(v) = m.remove("sched") {
+        d.sched = lenient_obj(v);
+    }
+    if let Some(v) = m.remove("win") {
+        d.win = lenient_obj(v);
+    }
+    if let Some(Value::Array(a)) = m.remove("pending") {
+        d.pending = a.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
+    }
+    if let Some(Value::Array(a)) = m.remove("chan_presets") {
+        d.chan_presets = a.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
+    }
     if let Some(Value::Array(a)) = m.remove("history") {
         d.history = a.into_iter().filter_map(lenient_entry).collect();
+        d.history.truncate(HISTORY_MAX);
     }
     if let Some(v) = m.remove("opts") {
         d.opts = lenient_obj(v);
@@ -191,6 +213,7 @@ pub fn parse_lenient(text: &str) -> Option<Data> {
     if let Some(v) = m.remove("stats") {
         d.stats = lenient_obj(v);
     }
+    m.retain(|k, _| !KNOWN.contains(&k.as_str())); // a bad-typed known key must not come back
     d.extra = m;
     Some(d)
 }
@@ -199,37 +222,68 @@ fn lenient_entry(v: Value) -> Option<Entry> {
     matches!(v, Value::Object(_)).then(|| lenient_obj(v))
 }
 
+/// Dirs whose data.json exists but could not be read. `save` refuses them, so defaults never replace real data.
+fn blocked() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    static B: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    B.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Missing file gives defaults. A file that does not parse is copied to `data.json.bad` first.
+/// A file that exists but cannot be read gives defaults and blocks saves to this dir.
 pub fn load(dir: &Path) -> Data {
     let p = dir.join("data.json");
-    let Ok(bytes) = std::fs::read(&p) else {
-        return Data::default();
+    let mut res = std::fs::read(&p);
+    for _ in 0..3 {
+        if res.as_ref().err().is_none_or(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        res = std::fs::read(&p);
+    }
+    let bytes = match res {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Data::default(),
+        Err(_) => {
+            let _ = std::fs::copy(&p, dir.join("data.json.bad"));
+            blocked().push(dir.to_path_buf());
+            return Data::default();
+        }
     };
+    blocked().retain(|d| d != dir);
     parse_lenient(&String::from_utf8_lossy(&bytes)).unwrap_or_else(|| {
         let _ = std::fs::copy(&p, dir.join("data.json.bad"));
         Data::default()
     })
 }
 
-/// `trim` and `shutdown` are session only. Python used indent 1.
+/// `trim` and `shutdown` are session only. Compact JSON, written beside then renamed.
 pub fn save(dir: &Path, data: &Data) -> std::io::Result<()> {
+    if blocked().iter().any(|d| d == dir) {
+        return Err(std::io::Error::other("data.json could not be read; not overwriting it"));
+    }
     let mut copy = data.clone();
     copy.opts.trim.clear();
     copy.opts.shutdown = false;
+    copy.extra.retain(|k, _| !KNOWN.contains(&k.as_str()));
+    copy.history.truncate(HISTORY_MAX);
     let mut v = serde_json::to_value(&copy).map_err(std::io::Error::other)?;
     if let Some(o) = v.get_mut("opts").and_then(Value::as_object_mut) {
         o.remove("trim");
         o.remove("shutdown");
     }
-    let mut buf = Vec::new();
-    let fmt = serde_json::ser::PrettyFormatter::with_indent(b" ");
-    let mut ser = serde_json::Serializer::with_formatter(&mut buf, fmt);
-    v.serialize(&mut ser).map_err(std::io::Error::other)?;
+    let buf = serde_json::to_vec(&v).map_err(std::io::Error::other)?;
     std::fs::create_dir_all(dir)?;
-    // Write beside, then rename: a crash mid-write cannot cut data.json.
-    let tmp = dir.join("data.json.tmp");
-    std::fs::write(&tmp, buf)?;
-    std::fs::rename(&tmp, dir.join("data.json"))
+    let tmp = dir.join(format!("data.json.{}.tmp", std::process::id()));
+    let r = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        std::io::Write::write_all(&mut f, &buf)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, dir.join("data.json"))
+    })();
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
 }
 
 pub fn archive_path(dir: &Path, mode: &str) -> PathBuf {
@@ -346,6 +400,7 @@ pub fn record_on(
     st.playlists += playlists;
     added.reverse();
     added.append(&mut data.history);
+    added.truncate(HISTORY_MAX);
     data.history = added;
 }
 
@@ -360,7 +415,9 @@ pub fn record(
     record_on(data, files, mode, playlists, today(), |p| {
         std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
     });
-    let _ = save(dir, data);
+    if let Err(e) = save(dir, data) {
+        eprintln!("mediagrab: could not save data.json: {e}");
+    }
 }
 
 pub fn tip_of_the_day() -> &'static str {
@@ -407,7 +464,7 @@ mod tests {
         save(&d, &data).unwrap();
         let text = std::fs::read_to_string(d.join("data.json")).unwrap();
         assert!(!text.contains("trim") && !text.contains("shutdown"));
-        assert!(text.contains("\n \"theme\""));
+        assert!(!text.contains('\n'));
         let back = load(&d);
         assert_eq!(back.history, data.history);
         assert_eq!(back.extra.get("foo"), Some(&Value::from(1)));
@@ -454,5 +511,57 @@ mod tests {
         assert_eq!(d.history[0].title, "t99");
         assert_eq!(d.history[249].title, "t0");
         assert_eq!(d.stats.files, 250);
+    }
+    #[test]
+    fn every_field_round_trips() {
+        let d = tmp("all");
+        let mut x = Data::default();
+        x.theme = "light".into();
+        x.chime = "bell".into();
+        x.history = vec![Entry { url: "u".into(), title: "t".into(), size: 7, ..Default::default() }];
+        x.presets = vec![Value::from("p")];
+        x.channels = vec![Value::from("c")];
+        x.badges = vec!["first".into()];
+        x.opts.parallel = 6;
+        x.stats = Stats { files: 3, bytes: 9, playlists: 2 };
+        x.sched = crate::sched::Schedule { armed: true, time: "01:30".into(), idle_only: true, unmetered_only: true };
+        x.pending = vec![crate::engine::Pending { url: "a".into(), mode: "mp3".into(), quality: "q".into(), items: "1".into() }];
+        x.chan_presets = vec![crate::engine::ChanPreset { id: "i".into(), name: "n".into(), mode: "mp4".into(), quality: "q".into(), dest: "d".into() }];
+        x.seen_version = "1.2.3".into();
+        x.whats_new_off = true;
+        x.accent = 4;
+        x.text_pct = 120;
+        x.win = Win { set: true, x: 5, y: 6, w: 700, h: 500, page: 2 };
+        x.race_view = true;
+        x.extra.insert("future".into(), Value::from(1));
+        // A stale copy of a known key must not beat the real field.
+        x.extra.insert("accent".into(), Value::from(99));
+        save(&d, &x).unwrap();
+        let mut want = x.clone();
+        want.extra.remove("accent");
+        assert_eq!(load(&d), want);
+        let _ = std::fs::remove_dir_all(d);
+    }
+    #[test]
+    fn old_stats_keys_are_ignored() {
+        let t = parse_lenient(r#"{"stats":{"files":2,"streak":3,"last_day":"x"},"accent":"bad"}"#).unwrap();
+        assert_eq!(t.stats.files, 2);
+        assert_eq!((t.accent, t.extra.len()), (0, 0));
+    }
+    #[test]
+    fn history_is_capped() {
+        let mut d = Data::default();
+        record_on(&mut d, &f(HISTORY_MAX), "mp3", 0, 1, |_| 0);
+        record_on(&mut d, &f(3), "mp3", 0, 1, |_| 0);
+        assert_eq!(d.history.len(), HISTORY_MAX);
+        assert_eq!(d.history[0].title, "t2");
+    }
+    #[test]
+    fn unreadable_file_is_not_overwritten() {
+        let d = tmp("unread");
+        std::fs::create_dir_all(d.join("data.json")).unwrap(); // a dir cannot be read as a file
+        assert_eq!(load(&d), Data::default());
+        assert!(save(&d, &Data::default()).is_err());
+        let _ = std::fs::remove_dir_all(d);
     }
 }

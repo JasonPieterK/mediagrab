@@ -21,7 +21,7 @@ pub fn init(ui: &MainWindow) {
             let on = ui.global::<FunState>().get_race();
             with(|a| {
                 a.data.race_view = on;
-                let _ = store::save(&a.dir, &a.data);
+                crate::shell::save_data(a);
             });
         }
     });
@@ -84,7 +84,11 @@ pub fn init(ui: &MainWindow) {
             if chans.is_empty() {
                 return with(|a| toast(a, "Paste a channel link, then press Channels to follow it.")).unwrap_or(());
             }
-            ui.global::<AppState>().set_status("Picking something for you...".into());
+            let st = ui.global::<AppState>();
+            st.set_status("Picking something for you...".into());
+            st.set_results(ModelRc::default());
+            st.set_search_busy(true);
+            crate::reset_search(&st);
             let w = w.clone();
             std::thread::spawn(move || {
                 let items: Vec<_> = chans.iter().flat_map(|c| ytdlp::channel_latest(&exe, c, 3)).collect();
@@ -92,11 +96,13 @@ pub fn init(ui: &MainWindow) {
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = w.upgrade() else { return };
                     let st = ui.global::<AppState>();
+                    st.set_search_busy(false);
+                    crate::reset_search(&st);
                     let Some(it) = pick else {
                         st.set_status("No uploads found.".into());
                         return;
                     };
-                    let id = it.url.rsplit("v=").next().unwrap_or_default().to_string();
+                    let id = crate::video_id(&it.url).to_string();
                     let row = ResultItem { id: id.as_str().into(), title: it.title.as_str().into(), sub: "Surprise pick".into(), ..Default::default() };
                     with(|a| a.results = vec![it.url.clone()]);
                     st.set_status("".into());
@@ -119,7 +125,13 @@ fn save_card(ui: &MainWindow, year: &str) -> Result<std::path::PathBuf, String> 
     let x = (snap.width().saturating_sub((ws.get_card_w() * k) as u32)) / 2;
     let y = (snap.height().saturating_sub((ws.get_total_h() * k) as u32)) / 2;
     let img = image::RgbaImage::from_raw(snap.width(), snap.height(), snap.as_bytes().to_vec()).ok_or("bad snapshot")?;
-    let p = store::downloads_dir().join(format!("mediagrab_wrapped_{year}.png"));
-    image::imageops::crop_imm(&img, x, y, cw, ch).to_image().save(&p).map_err(|e| e.to_string())?;
-    Ok(p)
+    let want = store::downloads_dir().join(format!("mediagrab_wrapped_{year}.png"));
+    // Write a temp file first, then move it to a free name: no overwrite, no half-written PNG.
+    let tmp = want.with_file_name(format!("mediagrab_wrapped_{year}.{}.tmp.png", std::process::id()));
+    let saved = image::imageops::crop_imm(&img, x, y, cw, ch).to_image().save(&tmp);
+    if let Err(e) = saved {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    mediagrab_core::system::place_unique(&tmp, &want).map_err(|e| e.to_string())
 }

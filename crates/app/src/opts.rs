@@ -223,7 +223,7 @@ pub fn save_preset(ui: &MainWindow, a: &mut App) {
     let name = format!(
         "{} {}{}{}",
         mode.to_uppercase(),
-        if q.is_empty() { "best" } else { &q },
+        if q.is_empty() || q == "0" { "best" } else { &q },
         if o.playlist { " playlist" } else { "" },
         if o.sort.is_empty() { "" } else { " sorted" }
     );

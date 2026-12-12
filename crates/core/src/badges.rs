@@ -13,16 +13,7 @@ pub const ALL: [(&str, &str, &str); 7] = [
     ("formats5", "Format collector", "Save 5 different formats"),
 ];
 
-/// Days since 1970-01-01 for "YYYY-MM-DD".
-fn day_num(s: &str) -> Option<i64> {
-    let mut p = s.split('-').map(|x| x.parse::<i64>().ok());
-    let (y, m, d) = (p.next()??, p.next()??, p.next()??);
-    let y = y - i64::from(m <= 2);
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
-    Some(era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468)
-}
+use crate::fun::day_num;
 
 fn longest_streak(history: &[Entry]) -> usize {
     let mut days: Vec<i64> = history.iter().filter_map(|e| day_num(&e.date)).collect();
@@ -39,7 +30,13 @@ fn longest_streak(history: &[Entry]) -> usize {
 /// Ids earned now that `data.badges` does not hold yet. `hour` is the local hour of this finish.
 pub fn newly(data: &Data, hour: u8) -> Vec<&'static str> {
     let files = data.stats.files;
-    let formats = data.history.iter().map(|e| e.fmt.as_str()).collect::<HashSet<_>>().len();
+    let formats = data
+        .history
+        .iter()
+        .filter(|e| !e.fmt.trim().is_empty())
+        .map(|e| e.fmt.trim().to_lowercase())
+        .collect::<HashSet<_>>()
+        .len();
     let streak = longest_streak(&data.history);
     let met = |id: &str| match id {
         "first" => files >= 1,
@@ -115,5 +112,17 @@ mod tests {
         assert!(!newly(&d, 12).contains(&"formats5"));
         d.history.push(entry("2024-01-01", "WAV"));
         assert!(newly(&d, 12).contains(&"formats5"));
+    }
+    #[test]
+    fn formats_ignore_empty_and_case() {
+        let mut d = Data::default();
+        d.history = ["mp3", "MP3", "Mp4", "", " ", "flac", "m4a"].iter().map(|f| entry("2024-01-01", f)).collect();
+        assert!(!newly(&d, 12).contains(&"formats5"));
+    }
+    #[test]
+    fn bad_dates_are_not_days() {
+        let mut d = Data::default();
+        d.history = (1..=7).map(|n| entry(&format!("2024-13-{n}"), "MP3")).collect();
+        assert!(!newly(&d, 12).contains(&"streak7"));
     }
 }

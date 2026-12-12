@@ -50,7 +50,9 @@ export component Mascot inherits Rectangle {
     private property <int> n-failed: AppState.n-failed;
     private property <int> kind: burst > 0 ? burst : AppState.n-running > 0 ? 1 : 0;
     changed done-tick => { burst = 2; off.running = true; }
-    changed n-failed => { if n-failed > 0 { burst = 3; off.running = true; } }
+    // Shake only when a new failure appears, not when the count drops.
+    private property <int> prev-failed: 0;
+    changed n-failed => { if n-failed > prev-failed { burst = 3; off.running = true; } prev-failed = n-failed; }
     off := Timer { running: false; interval: 1200ms; triggered => { burst = 0; self.running = false; } }
     width: 28px; height: 28px;
     if !Theme.reduce && kind != 0: Bob { kind: root.kind; }
@@ -76,10 +78,10 @@ export component BadgeStrip inherits Card {
     for b[i] in AppState.badges: Rectangle {
         x: Theme.s4 + mod(i, 4) * cw; y: Theme.s4 + floor(i / 4) * 44px;
         width: cw - Theme.s2; height: 40px;
-        Squircle { radius: Theme.r2; background: tile(b.id); }
-        opacity: b.got ? 1 : 0.5;
+        // Only the tile and icon dim; the text stays readable.
+        Squircle { radius: Theme.r2; background: tile(b.id); opacity: b.got ? 1 : 0.5; }
         HorizontalLayout { padding-left: Theme.s3; padding-right: Theme.s3; spacing: Theme.s2;
-            VerticalLayout { alignment: center; Icon { name: glyph(b.id); tint: tone(b.id); size: 18px; } }
+            VerticalLayout { alignment: center; Icon { name: glyph(b.id); tint: tone(b.id); size: 18px; opacity: b.got ? 1 : 0.5; } }
             VerticalLayout { alignment: center;
                 Text { text: b.name; color: tone(b.id); font-size: Theme.fs-small; font-weight: 600; overflow: elide; }
                 Text { text: b.got ? "Earned" : b.desc; color: tone(b.id); font-size: 11px; overflow: elide; }

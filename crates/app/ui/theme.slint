@@ -54,12 +54,15 @@ export global Theme {
     out property <color> hover: mx(#2f2f2f, #f1f1ef, #302a26, #18283c, #232a21, #e8f0f8, #f8eeea);
     out property <color> acc-def: mx(#2383e2, #2383e2, #d9730d, #079de3, #73a15c, #3b8fd6, #d96b8e);
     out property <color> acc: accent-idx > 0 && accent-idx <= 8 ? swatches[accent-idx - 1] : acc-def;
-    // Text on an accent fill: white fails 4.5:1 on every accent, so use near-black.
-    out property <color> on-acc: #111111;
+    // Text on an accent fill: near-black reaches 4.5:1 on every fill except blue and purple, which take white.
+    out property <color> on-acc: accent-idx == 6 || accent-idx == 7 ? #ffffff : #111111;
     // Toggle off track, 3:1 against bg. Link text, 4.5:1 against bg.
     out property <color> off: mx(#676767, #949189, #74675c, #436896, #5b6f55, #7d8ea1, #a0898f);
     out property <color> link: mx(#5ba3f5, #1b76d0, #ffa344, #7dd3fc, #a8c98f, #1f5a8c, #b0446a);
-    out property <color> acc-t: accent-idx > 0 && accent-idx <= 8 ? swatches[accent-idx - 1] : mx(#5ba3f5, #2383e2, #ffa344, #7dd3fc, #a8c98f, #2f7dc2, #c85d82);
+    // Swatches as text: darkened on light themes, lightened on dark ones, so each reaches 4.5:1 on bg, hover and blue-b.
+    out property <[color]> swatches-lt: [#b3383c, #a3470e, #855b03, #217049, #0c7065, #395bcb, #8348b6, #ab337f];
+    out property <[color]> swatches-dk: [#ec787b, #f7711e, #cc8f0e, #41ab78, #25ac9d, #7c95e8, #b287d8, #e175ba];
+    out property <color> acc-t: accent-idx > 0 && accent-idx <= 8 ? (is-light ? swatches-lt[accent-idx - 1] : swatches-dk[accent-idx - 1]) : mx(#5ba3f5, #1b66b0, #ffa344, #7dd3fc, #a8c98f, #286ca7, #a44c6b);
     out property <color> blue-b: mx(#1c3250, #d3e5ef, #422c18, #0e3450, #24321f, #d9ebf9, #fbe4ec);
     out property <color> blue-f: mx(#5ba3f5, #183347, #ffa344, #7dd3fc, #a8c98f, #1f5a8c, #9a3558);
     out property <color> green-b: mx(#1b3a2c, #dbeddb, #263822, #0e3c38, #1f3a26, #d8f0ea, #e2f2e6);

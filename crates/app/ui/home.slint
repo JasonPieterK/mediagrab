@@ -1,7 +1,7 @@
 // Home screen: link box, format, quality and the queue.
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
-import { Icon, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus, Hop } from "components.slint";
+import { Icon, IconButton, Button, Chip, Segmented, Card, Reveal, SwitchRow, Focus, Hop } from "components.slint";
 import { JobRow } from "rows.slint";
 import { Screen, Head, H2 } from "screen.slint";
 import { AppState } from "state.slint";
@@ -89,11 +89,12 @@ export component HomeScreen inherits Screen {
                     Rectangle { height: 1px; background: Theme.line; }
                     HorizontalLayout {
                         spacing: Theme.s2;
-                        Button { text: "Paste"; icon: "clipboard"; ghost: true; clicked => { AppState.paste(); } }
-                        Button { text: "Search by name"; icon: "magnifying-glass"; ghost: true; clicked => { AppState.search(AppState.link-text); } }
-                        Button { text: "Drop a .txt"; icon: "files"; ghost: true; clicked => { AppState.load-txt(); } }
-                        Button { text: "Channels"; icon: "bookmark-simple"; ghost: true; clicked => { AppState.channels(); } }
-                        Button { text: "Surprise me"; icon: "star"; ghost: true; clicked => { FunState.surprise(); } }
+                        // Icon-only, so the row fits at 960 px and at large text sizes. Add to queue stays whole.
+                        VerticalLayout { alignment: center; IconButton { icon: "clipboard"; tip: "Paste"; tip-start: true; clicked => { AppState.paste(); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "magnifying-glass"; tip: "Search by name"; clicked => { AppState.search(AppState.link-text); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "files"; tip: "Open a .txt list"; clicked => { AppState.load-txt(); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "bookmark-simple"; tip: "Channels"; clicked => { AppState.channels(); } } }
+                        VerticalLayout { alignment: center; IconButton { icon: "star"; tip: "Surprise me"; clicked => { FunState.surprise(); } } }
                         Rectangle { }
                         Button { text: "Add to queue"; icon: "download-simple"; primary: true; slide: true; clicked => { AppState.add-link(); } }
                     }

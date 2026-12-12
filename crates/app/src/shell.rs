@@ -3,22 +3,24 @@ use crate::app::{App, St};
 use crate::{with, AppState, MainWindow, PalItem, Shell, Theme};
 use mediagrab_core::cmd::Mode;
 use mediagrab_core::store::{self, Win};
-use slint::{CloseRequestResponse, ComponentHandle, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
+use slint::{ComponentHandle, ModelRc, PhysicalPosition, PhysicalSize, VecModel};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-const ACTIONS: [(&str, &str); 12] = [
+const ACTIONS: [(&str, &str); 14] = [
     ("Download", "page:0"),
     ("Options", "page:1"),
     ("Queue", "page:2"),
     ("History", "page:3"),
-    ("theme dark", "theme:0"),
-    ("theme light", "theme:1"),
-    ("theme mocha", "theme:2"),
-    ("theme ocean", "theme:3"),
-    ("theme matcha", "theme:4"),
-    ("update yt-dlp", "ytdlp"),
-    ("check for updates", "update"),
+    ("Theme dark", "theme:0"),
+    ("Theme light", "theme:1"),
+    ("Theme mocha", "theme:2"),
+    ("Theme ocean", "theme:3"),
+    ("Theme matcha", "theme:4"),
+    ("Theme snow", "theme:5"),
+    ("Theme sakura", "theme:6"),
+    ("Update yt-dlp", "ytdlp"),
+    ("Check for updates", "update"),
     ("Paste a link", "paste"),
 ];
 
@@ -143,12 +145,16 @@ pub fn detail(a: &App, ui: &MainWindow) {
         l.push(format!("Error: {}", s.err));
     }
     l.extend(s.files.iter().map(|f| format!("Saved: {}", f.path)));
-    let bytes: u64 = s
-        .files
-        .iter()
-        .filter_map(|f| std::fs::metadata(&f.path).ok())
-        .map(|m| m.len())
-        .sum();
+    // The size is read from disk once per selected job and file count, not on every tick.
+    thread_local! { static SIZE: Cell<(i32, usize, u64)> = const { Cell::new((-1, 0, 0)) }; }
+    let (ci, cn, cb) = SIZE.with(|c| c.get());
+    let bytes = if (ci, cn) == (i, s.files.len()) {
+        cb
+    } else {
+        let b: u64 = s.files.iter().filter_map(|f| std::fs::metadata(&f.path).ok()).map(|m| m.len()).sum();
+        SIZE.with(|c| c.set((i, s.files.len(), b)));
+        b
+    };
     sh.set_det_lines(l.join("\n").into());
     sh.set_det_size(if bytes > 0 { crate::size_text(bytes) } else { "--".into() }.into());
 }
@@ -220,7 +226,7 @@ pub fn init(ui: &MainWindow) {
             with(|a| match u {
                 Undo::Hist(i, e) => {
                     a.data.history.insert(i.min(a.data.history.len()), e);
-                    let _ = store::save(&a.dir, &a.data);
+                    save_data(a);
                     crate::refresh_history(&ui, a);
                 }
                 Undo::Cancel(v, run) => {
@@ -247,7 +253,7 @@ pub fn init(ui: &MainWindow) {
             let e = with(|a| {
                 let i = usize::try_from(i).ok().filter(|&i| i < a.data.history.len())?;
                 let e = a.data.history.remove(i);
-                let _ = store::save(&a.dir, &a.data);
+                save_data(a);
                 crate::refresh_history(&ui, a);
                 Some((i, e))
             })
@@ -265,27 +271,11 @@ pub fn init(ui: &MainWindow) {
             with(|a| {
                 a.data.accent = t.get_accent_idx().max(0) as u32;
                 a.data.text_pct = (t.get_scale() * 100.0).round() as u32;
-                let _ = store::save(&a.dir, &a.data);
+                save_data(a);
             });
         }
     });
-    ui.window().on_close_requested({
-        let w = w.clone();
-        move || {
-            if let Some(ui) = w.upgrade() {
-                with(|a| {
-                    let (p, s) = (ui.window().position(), ui.window().size());
-                    // A minimized window reports a far off position; keep the last good one.
-                    if p.x > -30000 {
-                        a.data.win = Win { set: true, x: p.x, y: p.y, w: s.width, h: s.height, page: 0 };
-                    }
-                    a.data.win.page = ui.global::<AppState>().get_page();
-                    let _ = store::save(&a.dir, &a.data);
-                });
-            }
-            CloseRequestResponse::HideWindow
-        }
-    });
+    // The close handler lives in `tray::setup` (one handler only): it calls `save_window`.
     with(|a| {
         apply_look(ui, &a.data);
         restore_window(ui, &a.data.win);
@@ -295,6 +285,26 @@ pub fn init(ui: &MainWindow) {
     });
 }
 
+/// Remember window position, size and page, then save data. Called when the main window closes.
+pub fn save_window(ui: &MainWindow) {
+    with(|a| {
+        let (p, s) = (ui.window().position(), ui.window().size());
+        // A minimized window reports a far off position; keep the last good one.
+        if p.x > -30000 {
+            a.data.win = Win { set: true, x: p.x, y: p.y, w: s.width, h: s.height, page: 0 };
+        }
+        a.data.win.page = ui.global::<AppState>().get_page();
+        save_data(a);
+    });
+}
+
+/// Save `data.json`. A failed save shows a toast, so the user knows.
+pub fn save_data(a: &App) {
+    if let Err(e) = store::save(&a.dir, &a.data) {
+        crate::toast(a, &format!("Could not save settings: {e}"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,7 +312,7 @@ mod tests {
     #[test]
     fn filter_matches_all_words() {
         assert_eq!(filter("").len(), ACTIONS.len());
-        assert_eq!(filter("THEME oce"), vec![("theme ocean", "theme:3")]);
+        assert_eq!(filter("THEME oce"), vec![("Theme ocean", "theme:3")]);
         assert!(filter("zzz").is_empty());
     }
 

@@ -2,7 +2,6 @@
 import { Theme } from "theme.slint";
 import { Button } from "components.slint";
 import { ProgressBar } from "rows.slint";
-import { AppState } from "state.slint";
 
 export component MiniPlayer inherits Window {
     in property <string> job-title;
@@ -10,6 +9,9 @@ export component MiniPlayer inherits Window {
     in property <string> speed;
     in property <string> eta;
     in property <string> job-state: "running";
+    // The mini window has its own Theme instance; Rust copies the look and handles these.
+    callback pause();
+    callback open();
     title: "MediaGrab";
     width: 360px; height: 120px; always-on-top: true; background: Theme.bg;
     default-font-family: Theme.font; default-font-size: Theme.fs;
@@ -20,8 +22,8 @@ export component MiniPlayer inherits Window {
         HorizontalLayout {
             spacing: Theme.s2;
             Text { text: root.speed == "" ? "" : root.speed + (root.eta == "" ? "" : "  ETA " + root.eta); color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-            Button { text: "Pause"; icon: "pause"; clicked => { AppState.pause-all(); } }
-            Button { text: "Open"; icon: "folder-open"; clicked => { AppState.open-dest(); } }
+            Button { text: "Pause"; icon: "pause"; clicked => { root.pause(); } }
+            Button { text: "Open"; icon: "folder-open"; clicked => { root.open(); } }
         }
     }
 }
