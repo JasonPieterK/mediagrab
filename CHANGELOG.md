@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.4 - 2026-12-12
+### New
+- Updates download a small app-only installer instead of the full one.
+- The playlist picker shows a spinner while it reads, and every ticked item becomes its own queue row.
+- Wrapped, Share and the filter row fit at small window sizes. Error toasts show a warning icon.
+### Fixed
+- Settings, schedule, presets and window position survive a restart.
+- A scheduled start no longer waits for the next day after a sleep. It starts without the unmetered option.
+- Cancel stops a download that was waiting to retry. Quit stops running downloads.
+- Updates no longer clear the queue before the download works. The installer no longer deletes a custom install folder.
+- Better contrast on light themes. Esc closes every dialog.
+
 ## 0.8.3 - 2026-12-12
 ### New
 - Queue rows show the thumbnail, title, channel, length and a link.
