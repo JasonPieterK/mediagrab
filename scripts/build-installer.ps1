@@ -41,6 +41,8 @@ function Find-SignTool {
 function Sign-File($File) {
   & $script:SignTool sign /sha1 $SignThumb /fd sha256 /tr http://timestamp.digicert.com /td sha256 /d MediaGrab $File
   if ($LASTEXITCODE) { throw "signtool sign failed for $File" }
+  & $script:SignTool verify /pa $File
+  if ($LASTEXITCODE) { throw "signtool verify failed for $File" }
 }
 try {
   Write-Host 'Build release exe'
@@ -54,7 +56,10 @@ try {
     Sign-File (Join-Path $Root 'target\release\MediaGrab-Online-Setup.exe')
   } else { Write-Host 'Not code signed (set MEDIAGRAB_SIGN_THUMBPRINT to sign).' }
 
-  if (-not (Test-Path "$Bin\yt-dlp.exe")) {
+  # yt-dlp has no pinned version: refresh the cached copy when it is older than 30 days.
+  $Yt = "$Bin\yt-dlp.exe"
+  if (-not (Test-Path $Yt) -or ((Get-Date) - (Get-Item $Yt).LastWriteTime).TotalDays -gt 30) {
+    Remove-Item $Yt -Force -ErrorAction SilentlyContinue
     Write-Host "Download yt-dlp: $YtdlpUrl"
     Invoke-WebRequest $YtdlpUrl -OutFile "$Tmp\yt-dlp.exe" -UseBasicParsing
     Test-Sum "$Tmp\yt-dlp.exe" $YtdlpSumsUrl 'yt-dlp.exe'
@@ -74,14 +79,15 @@ try {
   $Version = (Select-String -Path (Join-Path $Root 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
   makensis "/DVERSION=$Version" installer\mediagrab.nsi
   if ($LASTEXITCODE) { throw 'makensis failed' }
+  makensis "/DVERSION=$Version" /DUPDATE installer\mediagrab.nsi
+  if ($LASTEXITCODE) { throw 'makensis (update) failed' }
   if ($SignThumb) {
     Write-Host 'Sign installer'
     Sign-File (Join-Path $Root 'dist\MediaGrab-Setup.exe')
-    & $script:SignTool verify /pa (Join-Path $Root 'dist\MediaGrab-Setup.exe')
-    if ($LASTEXITCODE) { throw 'signtool verify failed' }
+    Sign-File (Join-Path $Root 'dist\MediaGrab-Update.exe')
   }
   Copy-Item (Join-Path $Root 'target\release\MediaGrab-Online-Setup.exe') (Join-Path $Root 'dist\MediaGrab-Online-Setup.exe')
-  Write-Host 'Done: dist\MediaGrab-Setup.exe, dist\MediaGrab-Online-Setup.exe'
+  Write-Host 'Done: dist\MediaGrab-Setup.exe, dist\MediaGrab-Update.exe, dist\MediaGrab-Online-Setup.exe'
 } finally {
   Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
