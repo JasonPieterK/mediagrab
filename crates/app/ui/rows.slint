@@ -1,7 +1,7 @@
 // Progress bar, job row, toast and the animated done check.
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
-import { Icon, IconButton, Pill, Focus } from "components.slint";
+import { Icon, IconButton, Pill, Focus, SelBox } from "components.slint";
 import { JobItem, AppState } from "state.slint";
 
 // Motions 25 and 26.
@@ -45,6 +45,8 @@ export component DoneTick inherits Rectangle {
 export component JobRow inherits Rectangle {
     in property <JobItem> job;
     in property <bool> compact: false;
+    // bulk select: show the checkbox, row click toggles
+    in property <bool> pick: false;
     in property <int> i: 0;
     callback pause(); callback cancel(); callback retry(); callback select();
     private property <length> full: compact ? 56px : (job.state == "error" && job.err != "" ? 100px + Theme.fs-small * 2.8 - 16px : 100px);
@@ -59,7 +61,7 @@ export component JobRow inherits Rectangle {
         height: root.full;
         x: open || !Theme.spring ? 0px : -20px;
         animate x { duration: Theme.dur-soft; easing: Theme.spring-soft; }
-        background: hov.has-hover ? Theme.hover : transparent;
+        background: job.sel ? Theme.blue-b : hov.has-hover ? Theme.hover : transparent;
         animate background { duration: Theme.t(120ms); easing: Theme.curve; }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         hov := TouchArea { clicked => { root.select(); } }
@@ -78,6 +80,7 @@ export component JobRow inherits Rectangle {
             padding: Theme.s4; padding-top: Theme.s3; padding-bottom: Theme.s3; spacing: Theme.s2;
             HorizontalLayout {
                 spacing: Theme.s3; height: 36px;
+                if pick: VerticalLayout { alignment: center; SelBox { on: job.sel; label: "Select " + job.title; toggled => { root.select(); } } }
                 Rectangle {
                     width: pic ? 64px : 36px; height: 36px;
                     private property <bool> pic: job.thumb.width > 0;

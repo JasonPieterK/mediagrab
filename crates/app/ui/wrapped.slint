@@ -3,7 +3,6 @@
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
 import { Button } from "components.slint";
-import { AppState } from "state.slint";
 import { WrappedState } from "funstate.slint";
 import { Heatwave } from "heatwave.slint";
 
@@ -68,19 +67,6 @@ export component WrappedDialog inherits Rectangle {
                     } }
                 }
                 Rectangle { height: Theme.s3; }
-                // Earned badges, first 4 that fit. Chips have a fixed width and the row clips the rest.
-                HorizontalLayout {
-                    spacing: 0px; alignment: start;
-                    // Unearned badges take no width, so there are no gaps between chips.
-                    for b in AppState.badges: Rectangle {
-                        width: b.got ? (WrappedState.card-w - 2 * Theme.s5 + Theme.s2) / 4 : 0px; height: 40px;
-                        if b.got: Rectangle {
-                            width: parent.width - Theme.s2;
-                            Squircle { radius: Theme.r3; background: panel; border-width: 1px; border-color: cream.with-alpha(0.5); }
-                            Text { x: Theme.s2; width: parent.width - 2 * Theme.s2; height: parent.height; text: b.name; color: cream; font-size: 12px; font-weight: 700; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
-                        }
-                    }
-                }
                 Rectangle { vertical-stretch: 1; }
                 Rectangle {
                     height: 24px;

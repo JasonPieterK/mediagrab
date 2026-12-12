@@ -1,8 +1,7 @@
 // History screen: stats, tip and the file table.
 import { Theme } from "theme.slint";
-import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal, Hop } from "components.slint";
+import { Icon, IconButton, Button, Pill, Card, LiftCard, Reveal, Hop, SelBox } from "components.slint";
 import { Screen, Head, H2 } from "screen.slint";
-import { BadgeStrip } from "fun.slint";
 import { AppState } from "state.slint";
 import { Shell } from "shell.slint";
 import { EmptyState } from "overlays.slint";
@@ -26,11 +25,12 @@ export component HistoryScreen inherits Screen {
     // Motion 33: numbers count up over 700 ms with an ease-out cubic. The page opens with `on` false.
     private property <float> e: root.on ? 1.0 : 0.0;
     // The ListView owns scrolling: it fills the page height left under the blocks above, so the outer Screen does not scroll.
-    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 5 * Theme.s5 - r4.preferred-height - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px - 32px - Theme.s3);
+    private property <length> list-h: max(240px, root.height - 2 * Theme.s6 - 4 * Theme.s5 - r0.preferred-height - r1.preferred-height - r2.preferred-height - h2.preferred-height - Theme.s3 - 32px - 2px - 32px - Theme.s3 - (LibState.hist-sel-mode ? 52px + Theme.s3 : 0px));
     animate e { duration: Theme.d(700ms); easing: Theme.curve; }
 
     r0 := Reveal { on: root.on; i: 0;
         Head { title: "History"; lead: "Every file you downloaded.";
+            Button { text: LibState.hist-sel-mode ? "Done" : "Select"; icon: "check"; clicked => { if LibState.hist-sel-mode { LibState.hist-sel-exit(); } else { LibState.hist-sel-mode = true; } } }
             Button { text: "Wrapped"; icon: "star"; clicked => { WrappedState.show(); } }
             Button { text: "Phone share"; icon: "qr-code"; clicked => { AppState.share(); } }
             Button { text: "Export CSV"; icon: "export"; clicked => { AppState.export-csv(); } }
@@ -51,18 +51,24 @@ export component HistoryScreen inherits Screen {
             }
         }
     }
-    r4 := Reveal { on: root.on; i: 3;
-        VerticalLayout { spacing: Theme.s3;
-            H2 { text: "BADGES"; }
-            BadgeStrip { }
-        }
-    }
     Reveal { on: root.on; i: 4;
         VerticalLayout { spacing: Theme.s3;
             h2 := H2 { text: "RECENT FILES"; }
             HistFilters { }
+            if LibState.hist-sel-mode: Card { fill: Theme.blue-b; border-color: transparent; height: 52px;
+                HorizontalLayout { padding-left: Theme.s3; padding-right: Theme.s3; padding-top: 10px; padding-bottom: 10px; spacing: Theme.s2;
+                    VerticalLayout { alignment: center; horizontal-stretch: 1; min-width: 60px; Text { text: LibState.hist-n-sel + " selected"; color: Theme.text; font-size: Theme.fs; font-weight: 600; overflow: elide; } }
+                    Button { text: "Select all"; clicked => { LibState.hist-sel-all(); } }
+                    Button { text: "None"; clicked => { LibState.hist-sel-none(); } }
+                    Button { text: "Open folder"; icon: "folder-open"; clicked => { LibState.hist-open-sel(); } }
+                    Button { text: "Re-download"; icon: "download-simple"; clicked => { LibState.hist-redo-sel(); } }
+                    Button { text: "Remove from history"; icon: "x"; clicked => { LibState.hist-remove-sel(); } }
+                    Button { text: LibState.hist-arm ? "Click again to delete " + LibState.hist-n-sel + " files" : "Delete files"; icon: "trash"; clicked => { LibState.hist-delete-sel(); } }
+                }
+            }
             Card { VerticalLayout {
                 HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; height: 32px; spacing: Theme.s3;
+                    if LibState.hist-sel-mode: Rectangle { width: 20px; }
                     Text { text: "Title"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; horizontal-stretch: 1; }
                     Text { text: "Format"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 64px; }
                     Text { text: "Date"; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }
@@ -73,11 +79,12 @@ export component HistoryScreen inherits Screen {
                 if AppState.hist.length == 0 && (LibState.hist-q != "" || LibState.hist-fmt != 0 || LibState.hist-days != 0): Rectangle { height: 56px; Text { text: "No files match."; color: Theme.muted; font-size: Theme.fs; } }
                 if AppState.hist.length > 0: ListView { height: min(AppState.hist.length * 48px, root.list-h);
                 for h[index] in AppState.hist: Rectangle {
-                    height: 48px; background: rta.has-hover ? Theme.hover : transparent;
+                    height: 48px; background: h.sel ? Theme.blue-b : rta.has-hover ? Theme.hover : transparent;
                     animate background { duration: Theme.t(120ms); easing: Theme.curve; }
-                    rta := TouchArea { }
+                    rta := TouchArea { clicked => { if LibState.hist-sel-mode { LibState.hist-toggle(h.idx); } } }
                     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
                     HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3;
+                        if LibState.hist-sel-mode: VerticalLayout { alignment: center; SelBox { on: h.sel; label: "Select " + h.title; toggled => { LibState.hist-toggle(h.idx); } } }
                         Text { text: h.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         VerticalLayout { width: 64px; alignment: center; Pill { text: h.fmt; kind: h.fmt == "MP3" || h.fmt == "MP4" ? "blue" : "gray"; width: 52px; } }
                         Text { text: h.date; color: Theme.gray; font-size: Theme.fs-small; vertical-alignment: center; width: 80px; }

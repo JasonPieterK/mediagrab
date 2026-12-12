@@ -153,6 +153,7 @@ fn next_tag(ui: &MainWindow) -> Option<(PathBuf, Option<PathBuf>)> {
 }
 
 pub fn init(ui: &MainWindow) {
+    init_bulk(ui);
     let lib = ui.global::<LibState>();
     let w = ui.as_weak();
     lib.on_template_edited({
@@ -270,4 +271,206 @@ pub fn init(ui: &MainWindow) {
             });
         }
     });
+}
+
+thread_local! {
+    /// Ticked history rows, by file path, so ticks survive a filter change or a list refresh.
+    static HSEL: RefCell<HashSet<String>> = RefCell::default();
+    /// Bumped on every selection change; a 4 s timer only disarms its own arming.
+    static ARM: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+pub fn hist_picked(path: &str) -> bool {
+    HSEL.with(|s| s.borrow().contains(path))
+}
+
+/// History indexes of the ticked rows that the filter shows.
+fn hist_idx(ui: &MainWindow) -> Vec<usize> {
+    use slint::Model;
+    let m = ui.global::<crate::AppState>().get_hist();
+    m.iter().filter(|h| h.sel).map(|h| h.idx as usize).collect()
+}
+
+/// Selection changed: drop the delete arming and redraw.
+fn hist_sel_changed(ui: &MainWindow, a: &App) {
+    ARM.with(|g| g.set(g.get() + 1));
+    ui.global::<LibState>().set_hist_arm(false);
+    crate::refresh_history(ui, a);
+}
+
+fn hist_shown_paths(ui: &MainWindow) -> Vec<String> {
+    use slint::Model;
+    ui.global::<crate::AppState>().get_hist().iter().map(|h| h.path.to_string()).collect()
+}
+
+/// Wire the History bulk manager.
+fn init_bulk(ui: &MainWindow) {
+    let lib = ui.global::<LibState>();
+    let w = ui.as_weak();
+    lib.on_hist_toggle({
+        let w = w.clone();
+        move |i| {
+            let Some(ui) = w.upgrade() else { return };
+            with(|a| {
+                let Some(p) = a.data.history.get(i as usize).map(|h| h.path.clone()) else { return };
+                HSEL.with(|s| {
+                    let mut s = s.borrow_mut();
+                    if !s.remove(&p) {
+                        s.insert(p);
+                    }
+                });
+                hist_sel_changed(&ui, a);
+            });
+        }
+    });
+    for all in [true, false] {
+        let w = w.clone();
+        let f = move || {
+            let Some(ui) = w.upgrade() else { return };
+            let paths = hist_shown_paths(&ui);
+            HSEL.with(|s| {
+                let mut s = s.borrow_mut();
+                for p in paths {
+                    if all {
+                        s.insert(p);
+                    } else {
+                        s.remove(&p);
+                    }
+                }
+            });
+            with(|a| hist_sel_changed(&ui, a));
+        };
+        if all {
+            lib.on_hist_sel_all(f);
+        } else {
+            lib.on_hist_sel_none(f);
+        }
+    }
+    lib.on_hist_sel_exit({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            HSEL.with(|s| s.borrow_mut().clear());
+            ui.global::<LibState>().set_hist_sel_mode(false);
+            with(|a| hist_sel_changed(&ui, a));
+        }
+    });
+    lib.on_hist_open_sel({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            with(|a| match hist_idx(&ui).first().and_then(|&i| a.data.history.get(i)) {
+                Some(h) => crate::open_file(&h.path, true),
+                None => toast(a, "Select a file first."),
+            });
+        }
+    });
+    lib.on_hist_redo_sel({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            with(|a| {
+                let list: Vec<_> = hist_idx(&ui).into_iter().filter_map(|i| a.data.history.get(i).cloned()).collect();
+                let mut n = 0;
+                for e in &list {
+                    let Some(mode) = library::mode_from_str(&e.fmt) else { continue };
+                    if a.add(&e.url, mode, String::new()) {
+                        ST.with(|s| s.borrow_mut().force.insert(e.url.trim().into()));
+                        n += 1;
+                    }
+                }
+                toast(a, &match (n, list.len()) {
+                    (0, 0) => "Select a file first.".to_string(),
+                    (0, _) => "Nothing added. Those links are already queued.".to_string(),
+                    (n, _) => format!("Added {n} to the queue."),
+                });
+            });
+        }
+    });
+    lib.on_hist_remove_sel({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            with(|a| {
+                let n = drop_hist(a, hist_idx(&ui));
+                hist_sel_changed(&ui, a);
+                toast(a, &if n == 0 { "Select a file first.".to_string() } else { format!("Removed {n} from history. The files stay on disk.") });
+            });
+        }
+    });
+    lib.on_hist_delete_sel({
+        let w = w.clone();
+        move || {
+            let Some(ui) = w.upgrade() else { return };
+            let lib = ui.global::<LibState>();
+            let idx = hist_idx(&ui);
+            if idx.is_empty() {
+                return with(|a| toast(a, "Select a file first.")).unwrap_or(());
+            }
+            if !lib.get_hist_arm() {
+                // First click: arm for 4 s.
+                let g = ARM.with(|g| {
+                    g.set(g.get() + 1);
+                    g.get()
+                });
+                lib.set_hist_arm(true);
+                let w = w.clone();
+                slint::Timer::single_shot(std::time::Duration::from_secs(4), move || {
+                    if let Some(ui) = w.upgrade().filter(|_| ARM.with(|x| x.get()) == g) {
+                        ui.global::<LibState>().set_hist_arm(false);
+                    }
+                });
+                return;
+            }
+            with(|a| {
+                let dest = ui.global::<crate::AppState>().get_o_dest();
+                let root = if dest.is_empty() { mediagrab_core::store::downloads_dir() } else { PathBuf::from(dest.as_str()) };
+                let (n, skipped) = delete_files(a, &idx, &root);
+                hist_sel_changed(&ui, a);
+                let mut m = format!("Deleted {n} file(s).");
+                if skipped > 0 {
+                    m += &format!(" Kept {skipped} outside the download folder.");
+                }
+                toast(a, &m);
+            });
+        }
+    });
+}
+
+/// Remove history rows `idx` (the files stay). Returns how many went.
+fn drop_hist(a: &mut App, mut idx: Vec<usize>) -> usize {
+    idx.sort_unstable();
+    idx.dedup();
+    let mut n = 0;
+    for &i in idx.iter().rev() {
+        if i < a.data.history.len() {
+            let p = a.data.history.remove(i).path;
+            HSEL.with(|s| s.borrow_mut().remove(&p));
+            n += 1;
+        }
+    }
+    if n > 0 {
+        crate::shell::save_data(a);
+    }
+    n
+}
+
+/// Delete the files of history rows `idx`. Only files inside `root` are touched (same check as sharing).
+/// Rows whose file is gone or deleted leave the history. Returns (deleted, kept outside root).
+fn delete_files(a: &mut App, idx: &[usize], root: &Path) -> (usize, usize) {
+    let (mut done, mut skipped, mut drop) = (0, 0, vec![]);
+    for &i in idx {
+        let Some(h) = a.data.history.get(i) else { continue };
+        let p = PathBuf::from(&h.path);
+        if !p.exists() {
+            drop.push(i);
+        } else if mediagrab_core::share::files_under(std::iter::once(p.clone()), root, 1).is_empty() {
+            skipped += 1;
+        } else if std::fs::remove_file(&p).is_ok() {
+            done += 1;
+            drop.push(i);
+        }
+    }
+    drop_hist(a, drop);
+    (done, skipped)
 }

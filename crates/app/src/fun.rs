@@ -49,7 +49,6 @@ pub fn init(ui: &MainWindow) {
                 stat("Top channel", chan, chan_sub),
                 stat("Busiest day", day, day_sub),
                 stat("Favorite format", fmt, fmt_sub),
-                stat("Longest streak", format!("{} day{}", s.longest_streak, if s.longest_streak == 1 { "" } else { "s" }), "in a row".into()),
             ];
             let ws = ui.global::<WrappedState>();
             ws.set_year(s.year.to_string().into());

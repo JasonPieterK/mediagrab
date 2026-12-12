@@ -16,22 +16,35 @@ export component ProgressScreen inherits Screen {
         Head {
             title: "Queue";
             lead: AppState.n-running + " running, " + AppState.n-paused + " paused, " + AppState.n-failed + " failed. Parallel: " + AppState.o-parallel + ".";
+            if !FunState.race: Button { text: AppState.sel-mode ? "Done" : "Select"; icon: "check"; clicked => { if AppState.sel-mode { AppState.sel-exit(); } else { AppState.sel-mode = true; } } }
             Button { text: FunState.race ? "List view" : "Race view"; icon: "speedometer"; clicked => { FunState.race = !FunState.race; FunState.race-changed(); } }
+            Button { text: AppState.running ? "Running" : "Start"; icon: "play"; primary: true; clicked => { AppState.start(); } }
             Button { text: "Pause all"; icon: "pause"; clicked => { AppState.pause-all(); } }
             Button { text: "Cancel all"; icon: "stop"; clicked => { AppState.cancel-all(); } }
         }
     }
     Reveal { on: root.on; i: 1;
         VerticalLayout {
+        if AppState.sel-mode && !FunState.race: Card { fill: Theme.blue-b; border-color: transparent;
+            HorizontalLayout { padding: Theme.s3; spacing: Theme.s2;
+                VerticalLayout { alignment: center; horizontal-stretch: 1; Text { text: AppState.n-sel + " selected"; color: Theme.text; font-size: Theme.fs; font-weight: 600; overflow: elide; } }
+                Button { text: "Select all"; clicked => { AppState.sel-all(); } }
+                Button { text: "None"; clicked => { AppState.sel-none(); } }
+                Button { text: "Pause"; icon: "pause"; clicked => { AppState.bulk-pause(); } }
+                Button { text: "Resume"; icon: "play"; clicked => { AppState.bulk-resume(); } }
+                Button { text: "Retry failed"; icon: "arrow-clockwise"; clicked => { AppState.bulk-retry(); } }
+                Button { text: "Remove"; icon: "x"; clicked => { AppState.bulk-remove(); } }
+            }
+        }
         if FunState.race: RaceView { }
         if !FunState.race: Card { VerticalLayout {
             if AppState.jobs.length == 0: EmptyState { icon: "queue"; text: "No jobs yet. Add links to start."; action: "Add links"; clicked => { Shell.goto-req = 0; } }
             for j[n] in AppState.jobs: JobRow {
-                job: j; i: n;
+                job: j; i: n; pick: AppState.sel-mode;
                 pause => { AppState.pause-job(n); }
                 cancel => { AppState.cancel-job(n); }
                 retry => { AppState.retry-job(n); }
-                select => { Shell.job-sel = Shell.job-sel == n ? -1 : n; }
+                select => { if AppState.sel-mode { AppState.toggle-sel(n); } else { Shell.job-sel = Shell.job-sel == n ? -1 : n; } }
             }
             if Shell.job-sel >= 0 && Shell.job-sel < AppState.jobs.length: JobDetail { job: AppState.jobs[Shell.job-sel]; n: Shell.job-sel; count: AppState.jobs.length; }
         } }
