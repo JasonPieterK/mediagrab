@@ -9,8 +9,8 @@ import { SkeletonRows, EmptyState } from "overlays.slint";
 import { FunState } from "funstate.slint";
 
 export component HomeScreen inherits Screen {
-    private property <[string]> mp3-q: ["Best", "192k", "128k"];
-    private property <[string]> mp4-q: ["Best", "1080p", "720p", "480p", "360p"];
+    private property <[string]> mp3-q: ["Best", "320k", "256k", "192k", "160k", "128k", "96k", "64k"];
+    private property <[string]> mp4-q: ["Best", "4K", "1440p", "1080p", "720p", "480p", "360p", "240p", "144p"];
     private property <[string]> names: ["MP3", "MP4", "FLAC", "M4A", "WAV", "OPUS", "GIF clip"];
     private property <[string]> icons: ["music-note", "film-strip", "waveform", "speaker-high", "equalizer", "microphone-stage", "gif"];
     private property <int> paste-tick: AppState.paste-tick;
@@ -177,10 +177,9 @@ export component HomeScreen inherits Screen {
                     Text { text: AppState.mode == 0 ? "MP3 bitrate" : AppState.mode == 1 ? "Video height" : "Fixed by format"; color: Theme.text; font-size: Theme.fs; font-weight: 500; vertical-alignment: center; }
                     Rectangle { }
                     if AppState.mode == 0: Segmented { items: mp3-q; current <=> AppState.quality; selected => { AppState.opts-changed(); } }
-                    if AppState.mode == 1: Segmented { items: mp4-q; seg-w: 64px; current <=> AppState.quality; selected => { AppState.opts-changed(); } }
+                    if AppState.mode == 1: Segmented { items: mp4-q; seg-w: 52px; current <=> AppState.quality; selected => { AppState.opts-changed(); } }
                 }
             }
-            Card { VerticalLayout { SwitchRow { icon: "playlist"; title: "Playlists"; sub: "Download the whole list, not one item"; checked <=> AppState.o-playlist; toggled => { AppState.opts-changed(); } } } }
         }
     }
     Reveal { on: root.on; i: 4;

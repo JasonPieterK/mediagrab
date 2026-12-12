@@ -86,7 +86,6 @@ pub fn route(a: &mut App, url: &str, mode: Mode, q: String) -> bool {
     if !known
         && url.starts_with("http")
         && is_playlist(url)
-        && a.data.opts.playlist
         && a.exe.is_some()
     {
         if a.eng.picker.is_some() {

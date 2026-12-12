@@ -116,12 +116,14 @@ export component PlaylistPicker inherits Rectangle {
             }
             Rectangle { height: 1px; background: Theme.line; }
             if EngineState.pl-busy: VerticalLayout { vertical-stretch: 1; alignment: center; spacing: Theme.s3;
-                spin := Rectangle {
+                // The length of a playlist is unknown until it is read, so the bar slides instead of filling.
+                bar := Rectangle {
                     property <float> ph: 0;
                     init => { ph = 1; }
-                    animate ph { duration: 900ms; easing: linear; iteration-count: -1; }
-                    height: 28px;
-                    Icon { name: "arrow-clockwise"; size: 28px; tint: Theme.gray; rot: spin.ph * 360deg; }
+                    animate ph { duration: 1100ms; easing: ease-in-out; iteration-count: -1; }
+                    height: 6px; border-radius: 3px; background: Theme.line; clip: true;
+                    Rectangle { width: parent.width * 0.35; height: parent.height; border-radius: 3px; background: Theme.acc;
+                        x: (parent.width * 1.35) * bar.ph - parent.width * 0.35; }
                 }
                 Text { text: "Reading the playlist..."; color: Theme.gray; font-size: Theme.fs; horizontal-alignment: center; }
             }

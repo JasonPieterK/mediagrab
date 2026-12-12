@@ -23,15 +23,14 @@ export component OptionsScreen inherits Screen {
     }
     Reveal { on: root.on; i: 1;
         Card { VerticalLayout {
-            OptRow { icon: "scissors"; title: "Trim"; sub: "Download only 1:05 to 2:30";
-                Field { width: 140px; label: "Trim"; placeholder: "1:05-2:30"; text <=> AppState.o-trim; edited => { AppState.opts-changed(); } } }
-            SwitchRow { icon: "playlist"; title: "Playlist"; sub: "Download the full list, not one item"; checked <=> AppState.o-playlist; toggled => { AppState.opts-changed(); } }
+            OptRow { icon: "scissors"; title: "Trim"; sub: "Save only part of a video. Leave empty for all of it.";
+                Field { width: 200px; label: "Trim"; placeholder: "start-end, 1:05-2:30"; text <=> AppState.o-trim; edited => { AppState.opts-changed(); } } }
             SwitchRow { icon: "subtitles"; title: "Read titles first"; sub: "Show playlist titles before the download"; checked <=> AppState.o-preview; toggled => { AppState.opts-changed(); } }
             OptRow { icon: "speedometer"; title: "Parallel downloads"; sub: "Jobs that run at once";
                 HorizontalLayout { spacing: Theme.s2;
                     IconButton { icon: "caret-down"; tip: "Fewer"; clicked => { AppState.o-parallel = Math.max(1, AppState.o-parallel - 1); AppState.opts-changed(); } }
                     Text { text: AppState.o-parallel; color: Theme.text; font-size: Theme.fs; font-weight: 600; width: 28px; horizontal-alignment: center; vertical-alignment: center; }
-                    IconButton { icon: "plus"; tip: "More"; clicked => { AppState.o-parallel = Math.min(8, AppState.o-parallel + 1); AppState.opts-changed(); } }
+                    IconButton { icon: "plus"; tip: "More"; clicked => { AppState.o-parallel = Math.min(32, AppState.o-parallel + 1); AppState.opts-changed(); } }
                 } }
             OptRow { icon: "timer"; title: "Speed limit"; sub: "Cap the download rate";
                 Segmented { items: limits; seg-w: 76px; current <=> AppState.o-limit; selected => { AppState.opts-changed(); } } }

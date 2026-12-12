@@ -228,7 +228,8 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "10",
         "--extractor-retries",
         "3",
-        if o.playlist {
+        // Playlist links download the whole list; a single video link stays single.
+        if is_playlist(url) {
             "--yes-playlist"
         } else {
             "--no-playlist"

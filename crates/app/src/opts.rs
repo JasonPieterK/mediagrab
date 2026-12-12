@@ -23,8 +23,8 @@ const NAMING: [&str; 9] = [
 ];
 const CHIMES: [&str; 6] = ["soft", "arcade", "bell", "silent", "retro", "wood"];
 const MODES: [&str; 7] = ["mp3", "mp4", "flac", "m4a", "wav", "opus", "gif"];
-const MP3_Q: [&str; 3] = ["0", "192K", "128K"];
-const MP4_Q: [&str; 5] = ["", "1080", "720", "480", "360"];
+const MP3_Q: [&str; 8] = ["0", "320K", "256K", "192K", "160K", "128K", "96K", "64K"];
+const MP4_Q: [&str; 9] = ["", "2160", "1440", "1080", "720", "480", "360", "240", "144"];
 
 fn idx(list: &[&str], v: &str) -> i32 {
     list.iter().position(|x| *x == v).unwrap_or(0) as i32
@@ -100,7 +100,7 @@ pub fn apply(ui: &MainWindow, d: &store::Data) {
         }
         .into(),
     );
-    st.set_o_parallel(o.parallel.clamp(1, 8) as i32);
+    st.set_o_parallel(o.parallel.clamp(1, 32) as i32);
     st.set_o_limit(idx(&LIMITS, &o.limit));
     st.set_o_cookies(idx(&COOKIES, &o.cookies));
     st.set_o_sort(idx(&SORTS, &o.sort));
@@ -161,7 +161,7 @@ pub fn collect(ui: &MainWindow, d: &mut store::Data) {
         } else {
             dest
         },
-        parallel: st.get_o_parallel().clamp(1, 8) as u32,
+        parallel: st.get_o_parallel().clamp(1, 32) as u32,
         limit: LIMITS[st.get_o_limit().clamp(0, 2) as usize].into(),
         naming: NAMING[st.get_o_naming().clamp(0, 8) as usize].into(),
         preview: st.get_o_preview(),
