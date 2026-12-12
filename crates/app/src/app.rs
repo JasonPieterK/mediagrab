@@ -1,11 +1,12 @@
 //! Queue and state glue. One `App` lives on the UI thread; threads reach it through `invoke_from_event_loop`.
 use crate::{AppState, JobItem, MainWindow};
-use mediagrab_core::cmd::{is_playlist, Config, Mode};
+use mediagrab_core::cmd::{dup_key, is_playlist, Config, Mode};
 use mediagrab_core::job::{Job, Snapshot};
 use mediagrab_core::{store, system, ytdlp};
 use slint::{ComponentHandle, Model, VecModel};
+use std::collections::VecDeque;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -30,8 +31,8 @@ pub struct Entry {
     seen: bool,
     job: Option<Arc<Mutex<Job>>>,
     shared: Option<Arc<Mutex<Snapshot>>>,
-    polling: Arc<AtomicBool>,
-    done: Arc<AtomicBool>,
+    /// "Download again" was chosen. Kept so a manual retry skips the archive too.
+    force: bool,
     gone: Option<Instant>,
 }
 
@@ -50,6 +51,13 @@ pub struct App {
     pub share: Option<mediagrab_core::share::ShareServer>,
     pub toast_timer: slint::Timer,
     pub eng: crate::engine::Eng,
+}
+
+fn bps(e: &Entry) -> f64 {
+    match e.st {
+        St::Running if !e.snap.paused => e.snap.speeds.back().copied().unwrap_or(0.0),
+        _ => 0.0,
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -72,7 +80,7 @@ impl App {
             || self
                 .entries
                 .iter()
-                .any(|e| e.url == url && e.st != St::Cancelled)
+                .any(|e| dup_key(&e.url) == dup_key(url) && e.st != St::Cancelled)
         {
             return false;
         }
@@ -94,14 +102,13 @@ impl App {
             seen: false,
             job: None,
             shared: None,
-            polling: Arc::default(),
-            done: Arc::default(),
+            force: false,
             gone: None,
         });
         self.model.push(JobItem::default());
         crate::engine::queued(self, url);
         if let Some(exe) = self.exe.clone() {
-            fetch_info(exe, url.into());
+            fetch_info(exe, url.into(), self.data.opts.cookies.clone());
         }
         true
     }
@@ -130,7 +137,8 @@ impl App {
         let Some(exe) = self.exe.clone() else { return };
         let cfg = self.config(&self.entries[i]);
         let e = &mut self.entries[i];
-        let mut job = Job::new(&exe, &e.url, &cfg, crate::library_ui::take_force(&e.url));
+        e.force |= crate::library_ui::take_force(&e.url);
+        let mut job = Job::new(&exe, &e.url, &cfg, e.force);
         if job.start().is_err() {
             e.st = St::Error;
             e.snap.err = "Could not start yt-dlp.".into();
@@ -141,19 +149,12 @@ impl App {
         e.st = St::Running;
     }
 
-    /// Poll off the UI thread: a retry sleeps one second.
-    fn spawn_poll(e: &Entry) {
-        let Some(job) = e.job.clone() else { return };
-        if e.polling.swap(true, SeqCst) {
-            return;
-        }
-        let (p, d) = (e.polling.clone(), e.done.clone());
-        std::thread::spawn(move || {
-            if lock(&job).poll() {
-                d.store(true, SeqCst);
-            }
-            p.store(false, SeqCst);
-        });
+    /// Poll without blocking: a busy lock (pause or kill running) just waits for the next tick.
+    fn poll_job(e: &Entry) -> bool {
+        e.job
+            .as_ref()
+            .and_then(|j| j.try_lock().ok())
+            .is_some_and(|mut j| j.poll())
     }
 
     pub fn tick(&mut self) {
@@ -166,8 +167,7 @@ impl App {
             if let Some(s) = &e.shared {
                 e.snap = lock(s).clone();
             }
-            Self::spawn_poll(e);
-            if e.done.load(SeqCst) {
+            if Self::poll_job(e) {
                 self.finish(i, &ui);
             }
         }
@@ -190,7 +190,7 @@ impl App {
             let next: Vec<usize> = (0..self.entries.len())
                 .filter(|&i| {
                     self.entries[i].st == St::Queued
-                        && !self.eng.resolving.contains(&self.entries[i].url)
+                        && !self.eng.resolving.iter().any(|r| r.0 == self.entries[i].url)
                 })
                 .take(cap.saturating_sub(busy))
                 .collect();
@@ -227,6 +227,11 @@ impl App {
             e.snap = lock(s).clone();
         }
         e.st = if e.snap.ok { St::Done } else { St::Error };
+        if e.st == St::Done {
+            // Error keeps them: a retry needs the folder and items.
+            self.eng.items.remove(&e.url);
+            self.eng.dest.remove(&e.url);
+        }
         self.done_ok |= e.st == St::Done;
         let (ok, snap, mode, url) = (e.snap.ok, e.snap.clone(), e.mode, e.url.clone());
         let playlists = u64::from(is_playlist(&url) && self.data.opts.playlist);
@@ -281,14 +286,9 @@ impl App {
         crate::toast(self, &msg);
     }
 
-    fn item(&self, e: &Entry) -> JobItem {
+    /// `live` = rows moving data, `top` = the fastest speed. Both computed once per sync.
+    fn item(&self, e: &Entry, live: usize, top: f64) -> JobItem {
         let s = &e.snap;
-        let bps = |e: &Entry| match e.st {
-            St::Running if !e.snap.paused => e.snap.speeds.back().copied().unwrap_or(0.0),
-            _ => 0.0,
-        };
-        let live = self.entries.iter().filter(|e| bps(e) > 0.0).count();
-        let top = self.entries.iter().map(bps).fold(0.0, f64::max);
         let (state, pct) = match e.st {
             St::Queued => ("queued", 0.0),
             St::Running => (if s.paused { "paused" } else { "running" }, s.pct),
@@ -346,8 +346,10 @@ impl App {
     }
 
     pub fn sync(&mut self, ui: &MainWindow) {
+        let live = self.entries.iter().filter(|e| bps(e) > 0.0).count();
+        let top = self.entries.iter().map(bps).fold(0.0, f64::max);
         for (i, e) in self.entries.iter().enumerate() {
-            let it = self.item(e);
+            let it = self.item(e, live, top);
             if self.model.row_data(i).as_ref() != Some(&it) {
                 self.model.set_row_data(i, it);
             }
@@ -373,10 +375,11 @@ impl App {
                 // Off the UI thread: the poll thread may hold the lock while pipes drain.
                 std::thread::spawn(move || lock(&j).kill());
             }
-            Self::spawn_poll(e);
         }
         e.st = St::Cancelled;
         e.gone = Some(Instant::now());
+        self.eng.items.remove(&e.url);
+        self.eng.dest.remove(&e.url);
     }
 
     pub fn cancel(&mut self, i: usize) {
@@ -397,16 +400,24 @@ impl App {
         self.done_ok = false;
     }
     pub fn pause(&mut self, i: usize) {
-        if let Some(j) = self.entries.get(i).and_then(|e| e.job.as_ref()) {
-            if let Ok(mut j) = j.try_lock() {
-                j.toggle_pause();
+        if let Some(j) = self.entries.get(i).and_then(|e| e.job.clone()) {
+            // A thread, so a busy lock delays the click but never drops it.
+            std::thread::spawn(move || lock(&j).toggle_pause());
+        }
+    }
+    /// Pause only: rows that are already paused stay paused.
+    pub fn pause_all(&mut self) {
+        for i in 0..self.entries.len() {
+            if self.entries[i].st == St::Running && !self.entries[i].snap.paused {
+                self.pause(i);
             }
         }
     }
-    pub fn pause_all(&mut self) {
-        for i in 0..self.entries.len() {
-            if self.entries[i].st == St::Running {
-                self.pause(i);
+    /// App quit: stop every running yt-dlp tree (and its ffmpeg).
+    pub fn kill_all(&mut self) {
+        for e in self.entries.iter().filter(|e| e.st == St::Running) {
+            if let Some(j) = &e.job {
+                lock(j).kill();
             }
         }
     }
@@ -415,7 +426,6 @@ impl App {
             e.st = St::Queued;
             e.job = None;
             e.shared = None;
-            e.done = Arc::default();
             e.snap = Snapshot {
                 url: e.url.clone(),
                 title: e.info.as_ref().map_or_else(|| host(&e.url), |m| m.title.clone()),
@@ -428,10 +438,34 @@ impl App {
     }
 }
 
-/// Fetch title, channel, duration and thumbnail off the UI thread. On failure the row keeps the host text.
-fn fetch_info(exe: String, url: String) {
-    std::thread::spawn(move || {
-        let Some(m) = ytdlp::meta(&exe, &url) else {
+/// Row lookups wait here. Three workers run them, so a big paste does not start a hundred yt-dlp.
+static INFO: Mutex<(VecDeque<(String, String, String)>, usize)> = Mutex::new((VecDeque::new(), 0));
+
+fn fetch_info(exe: String, url: String, cookies: String) {
+    let mut g = lock(&INFO);
+    g.0.push_back((exe, url, cookies));
+    if g.1 < 3 {
+        g.1 += 1;
+        std::thread::spawn(|| loop {
+            let job = {
+                let mut g = lock(&INFO);
+                match g.0.pop_front() {
+                    Some(j) => j,
+                    None => {
+                        g.1 -= 1;
+                        return;
+                    }
+                }
+            };
+            fetch_one(job.0, job.1, job.2);
+        });
+    }
+}
+
+/// Fetch title, channel, duration and thumbnail. On failure the row keeps the host text.
+fn fetch_one(exe: String, url: String, cookies: String) {
+    {
+        let Some(m) = ytdlp::meta(&exe, &url, &cookies) else {
             return;
         };
         // Only YouTube ids have an i.ytimg.com thumbnail.
@@ -465,7 +499,7 @@ fn fetch_info(exe: String, url: String) {
                 }
             });
         });
-    });
+    }
 }
 
 static RELEASE: Mutex<Option<mediagrab_core::update::Release>> = Mutex::new(None);
@@ -497,7 +531,7 @@ pub fn check_app_update(quiet: bool) {
                             st.set_upd_version(rel.version.as_str().into());
                             st.set_upd_msg("".into());
                         }
-                        *RELEASE.lock().unwrap() = Some(rel);
+                        *RELEASE.lock().unwrap_or_else(|e| e.into_inner()) = Some(rel);
                         return;
                     }
                     Ok(None) => "MediaGrab is up to date.".to_string(),
@@ -528,6 +562,19 @@ fn upd_stage(stage: &'static str, p: f32) {
     });
 }
 
+/// Start the installer silently. Detached, so its `taskkill /T` on this app cannot reach the installer.
+/// `/UPDATE` makes the installer start the new version when it is done.
+fn spawn_installer(p: &std::path::Path) -> Result<std::process::Child, String> {
+    let mut c = std::process::Command::new(p);
+    c.args(["/S", "/UPDATE"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0000_0008 | 0x0000_0200); // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    }
+    c.spawn().map_err(|e| e.to_string())
+}
+
 pub fn install_app_update() {
     if let Some(mode) = fake_update() {
         set_upd(|st| {
@@ -554,22 +601,18 @@ pub fn install_app_update() {
         });
         return;
     }
-    if RELEASE.lock().unwrap().is_none() {
+    if RELEASE.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
         return;
     }
-    let busy = crate::with(|a| a.entries.iter().any(|e| e.st == St::Running)).unwrap_or(false);
+    let busy = crate::with(|a| a.entries.iter().any(|e| matches!(e.st, St::Queued | St::Running))).unwrap_or(false);
     if busy && !CONFIRMED.swap(true, SeqCst) {
         return set_upd(|st| {
             st.set_upd_stage("confirm".into());
-            st.set_upd_msg("Downloads are running. Stop them and install?".into());
+            st.set_upd_msg("Downloads are running or queued. Stop them and install?".into());
         });
     }
     CONFIRMED.store(false, SeqCst);
-    crate::with(|a| {
-        a.cancel_all();
-        let _ = store::save(&a.dir, &a.data);
-    });
-    let Some(rel) = RELEASE.lock().unwrap().take() else {
+    let Some(rel) = RELEASE.lock().unwrap_or_else(|e| e.into_inner()).take() else {
         return;
     };
     set_upd(|st| {
@@ -579,20 +622,39 @@ pub fn install_app_update() {
         st.set_upd_progress(0.0);
     });
     std::thread::spawn(move || {
-        let res = mediagrab_core::update::download(&rel, |p| {
+        // The small installer has no yt-dlp or ffmpeg. Use the full one when any is missing.
+        let full = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())).is_none_or(|d| {
+            ["yt-dlp.exe", "ffmpeg.exe"].iter().any(|f| !d.join(f).exists())
+        });
+        let pick = if full { rel.clone() } else { rel.clone().slim() };
+        let res = mediagrab_core::update::download(&pick, |p| {
             // 100% means bytes are in; the SHA256 check runs next.
             upd_stage(if p >= 100 { "verify" } else { "download" }, p as f32 / 100.0)
         });
         match res.and_then(|p| {
-            std::process::Command::new(p)
-                .arg("/S")
-                .spawn()
-                .map_err(|e| e.to_string())
+            // Stop downloads only now, so a failed download costs the user nothing.
+            let _ = slint::invoke_from_event_loop(|| {
+                crate::with(|a| {
+                    a.cancel_all();
+                    let _ = store::save(&a.dir, &a.data);
+                });
+            });
+            let mut child = spawn_installer(&p)?;
+            upd_stage("done", 1.0);
+            // Let the banner show "Restarting..." while an installer that fails at once reports its code.
+            for _ in 0..20 {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                match child.try_wait() {
+                    Ok(Some(s)) if !s.success() => {
+                        return Err(format!("The installer failed (code {}). This version is unchanged.", s.code().unwrap_or(-1)))
+                    }
+                    Ok(Some(_)) => break,
+                    _ => {}
+                }
+            }
+            Ok(())
         }) {
-            Ok(_) => {
-                upd_stage("done", 1.0);
-                // Let the banner show "Restarting..." before the installer takes over.
-                std::thread::sleep(std::time::Duration::from_millis(600));
+            Ok(()) => {
                 let _ = slint::invoke_from_event_loop(|| {
                     crate::with(|a| {
                         let _ = store::save(&a.dir, &a.data);
@@ -601,7 +663,7 @@ pub fn install_app_update() {
                 });
             }
             Err(e) => {
-                *RELEASE.lock().unwrap() = Some(rel);
+                *RELEASE.lock().unwrap_or_else(|e| e.into_inner()) = Some(rel);
                 set_upd(move |st| {
                     st.set_upd_stage("error".into());
                     st.set_upd_busy(false);

@@ -81,7 +81,7 @@ impl Default for Opts {
             sort: String::new(),
             cookies: String::new(),
             dest: String::new(),
-            parallel: 3,
+            parallel: 4,
             limit: String::new(),
             naming: "youtube".into(),
             preview: false,
@@ -150,6 +150,50 @@ fn frag_threads(parallel: u32) -> u32 {
     (12 / parallel.max(1)).clamp(2, 8)
 }
 
+/// "1:05-2:30", "90-inf": two times with an optional hour and minute part, end may be "inf".
+pub fn trim_ok(s: &str) -> bool {
+    let t = |x: &str, inf: bool| {
+        (inf && x == "inf")
+            || (x.split(':').count() <= 3
+                && x.split(':').all(|p| {
+                    let (w, f) = p.split_once('.').unwrap_or((p, "0"));
+                    !w.is_empty() && w.bytes().all(|b| b.is_ascii_digit()) && f.bytes().all(|b| b.is_ascii_digit())
+                }))
+    };
+    s.split_once('-').is_some_and(|(a, b)| t(a, false) && t(b, true))
+}
+
+/// Same key for every spelling of one YouTube video. Other links keep their text.
+pub fn dup_key(url: &str) -> String {
+    let u = url.trim();
+    let rest = u.split("//").nth(1).unwrap_or(u);
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.trim_start_matches("www.").trim_start_matches("m.").to_lowercase();
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    let id = if host == "youtu.be" {
+        path.split('/').next().unwrap_or("").to_string()
+    } else if host == "youtube.com" || host == "music.youtube.com" {
+        let v = query.split('&').find_map(|q| q.strip_prefix("v="));
+        match (path, v) {
+            ("watch", Some(v)) => v.split('#').next().unwrap_or("").to_string(),
+            _ => path
+                .strip_prefix("shorts/")
+                .or_else(|| path.strip_prefix("embed/"))
+                .or_else(|| path.strip_prefix("live/"))
+                .map(|x| x.to_string())
+                .unwrap_or_default(),
+        }
+    } else {
+        String::new()
+    };
+    // A list= link may mean the whole list, so it keeps its own key.
+    if id.is_empty() || query.contains("list=") {
+        u.into()
+    } else {
+        format!("yt:{id}")
+    }
+}
+
 pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String> {
     let o = &cfg.opts;
     let mode = cfg.mode;
@@ -171,6 +215,8 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
         "--color",
         "never",
         "--no-warnings",
+        "--encoding",
+        "utf-8",
         "-N",
         &frag_threads(o.parallel).to_string(),
         "--http-chunk-size",
@@ -264,7 +310,7 @@ pub fn build_cmd(exe: &str, url: &str, cfg: &Config, force: bool) -> Vec<String>
     // After `extras`, so its default subtitle flags do not win.
     let subs = sub_args(&o.subs, mode == Mode::Mp4);
     add(&subs.iter().map(String::as_str).collect::<Vec<_>>());
-    if !o.trim.is_empty() {
+    if trim_ok(&o.trim) {
         add(&[
             "--download-sections",
             &format!("*{}", o.trim),
@@ -462,6 +508,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn utf8_flag_and_bad_trim_dropped() {
+        let mut g = cfg(Mode::Mp3);
+        g.opts.trim = "oops".into();
+        let c = build_cmd("yt", "U", &g, false);
+        assert!(has(&c, &["--encoding", "utf-8"]) && !has(&c, &["--download-sections"]));
+    }
+    #[test]
+    fn trim_check() {
+        for ok in ["1:05-2:30", "10-inf", "0:00:05.5-1:00"] {
+            assert!(trim_ok(ok), "{ok}");
+        }
+        for bad in ["", "5", "-5", "a-b", "1:2:3:4-5", "inf-5", "1-2-3"] {
+            assert!(!trim_ok(bad), "{bad}");
+        }
+    }
+    #[test]
+    fn dup_keys() {
+        let k = dup_key("https://youtu.be/abc123");
+        assert_eq!(k, "yt:abc123");
+        assert_eq!(dup_key("https://www.youtube.com/watch?v=abc123&t=5s"), k);
+        assert_eq!(dup_key("https://m.youtube.com/shorts/abc123"), k);
+        assert_eq!(dup_key("https://x.com/a"), "https://x.com/a");
+        assert_ne!(dup_key("https://youtube.com/watch?v=abc123&list=PL1"), k);
+    }
     #[test]
     fn playlist_detect() {
         assert!(is_playlist("https://x/watch?v=1&list=2"));

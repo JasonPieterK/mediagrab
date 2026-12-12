@@ -109,7 +109,7 @@ export component IconButton inherits Rectangle {
     accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
     width: 28px; height: 28px;
-    opacity: (lit || ta.has-hover) ? 1 : 0.55;
+    opacity: (lit || ta.has-hover) ? 1 : 0.8;
     transform-scale: ta.pressed ? Theme.press : 1.0;
     Squircle {
         radius: Theme.r2; background: ta.has-hover ? Theme.hover : transparent;

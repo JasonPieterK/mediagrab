@@ -5,18 +5,22 @@ import { Button } from "components.slint";
 import { WrappedState } from "funstate.slint";
 
 export component WrappedDialog inherits Rectangle {
+    // Fires after close so the window can put focus back on its content.
+    callback closed();
+    function close() { WrappedState.open = false; root.closed(); }
     visible: self.opacity > 0;
     opacity: WrappedState.open ? 1 : 0;
     animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
     background: #00000080;
-    TouchArea { clicked => { WrappedState.open = false; } }
-    fs := FocusScope {
-        key-pressed(e) => {
-            if e.text == Key.Escape { WrappedState.open = false; return accept; }
-            reject
-        }
-    }
+    TouchArea { clicked => { root.close(); } }
     changed visible => { if self.visible { fs.focus(); } }
+    // The card sits inside the scope, so Esc from any control in it still closes.
+    fs := FocusScope {
+      enabled: WrappedState.open;
+      key-pressed(e) => {
+          if e.text == Key.Escape { root.close(); return accept; }
+          reject
+      }
     Rectangle {
         width: WrappedState.card-w; height: WrappedState.total-h;
         TouchArea { }
@@ -26,7 +30,7 @@ export component WrappedDialog inherits Rectangle {
             accessible-role: groupbox;
             accessible-label: "Your " + WrappedState.year + " on MediaGrab";
             Rectangle { x: Theme.r3; y: 0; width: parent.width - 2 * Theme.r3; height: 4px; background: Theme.acc; }
-            Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: Theme.fs-small; font-weight: 600; }
+            Text { x: Theme.s5; y: Theme.s5; text: "MEDIAGRAB WRAPPED"; color: Theme.acc-t; font-size: 12px; font-weight: 600; }
             Text { x: Theme.s5; y: Theme.s5 + 18px; text: "Your " + WrappedState.year; color: Theme.text; font-size: 28px; font-weight: 700; }
             for s[n] in WrappedState.stats: Rectangle {
                 x: Theme.s5 + mod(n, 3) * (160px + Theme.s4); y: 96px + floor(n / 3) * (88px + Theme.s3);
@@ -34,16 +38,18 @@ export component WrappedDialog inherits Rectangle {
                 Squircle { radius: Theme.r2; background: Theme.hover; }
                 VerticalLayout {
                     padding: Theme.s3; spacing: Theme.s1; alignment: center;
-                    Text { text: s.label; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
-                    Text { text: s.value; color: Theme.text; font-size: 20px; font-weight: 700; overflow: elide; }
-                    Text { text: s.sub; color: Theme.muted; font-size: Theme.fs-small; overflow: elide; }
+                    // Fixed sizes: the saved image must not change with the text size setting.
+                    Text { text: s.label; color: Theme.gray; font-size: 12px; overflow: elide; }
+                    Text { text: s.value; color: Theme.text; font-size: s.value.character-count > 10 ? 15px : 20px; font-weight: 700; overflow: elide; }
+                    Text { text: s.sub; color: Theme.muted; font-size: 12px; overflow: elide; }
                 }
             }
         }
         HorizontalLayout {
             y: WrappedState.card-h + Theme.s3; height: 40px; spacing: Theme.s2; alignment: end;
             Button { text: "Save as image"; icon: "image"; primary: true; clicked => { WrappedState.save-image(); } }
-            Button { text: "Close"; clicked => { WrappedState.open = false; } }
+            Button { text: "Close"; clicked => { root.close(); } }
         }
+    }
     }
 }

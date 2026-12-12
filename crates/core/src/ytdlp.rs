@@ -2,8 +2,9 @@
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchRow {
@@ -58,44 +59,97 @@ pub fn find_exe() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Run a program and return stdout. Empty string on error or timeout.
-fn run_prog(prog: &str, args: &[&str], secs: u64) -> String {
+/// What a helper run printed. `out` keeps the partial text after a timeout or cancel.
+#[derive(Default)]
+pub struct Out {
+    pub out: String,
+    pub err: String,
+    pub timed_out: bool,
+}
+
+fn drain(r: Option<impl Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, Option<std::thread::JoinHandle<()>>) {
+    let buf = Arc::new(Mutex::new(Vec::new()));
+    let h = r.map(|mut r| {
+        let b = buf.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            while let Ok(n) = r.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                b.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(&chunk[..n]);
+            }
+        })
+    });
+    (buf, h)
+}
+
+fn text(b: &Mutex<Vec<u8>>) -> String {
+    String::from_utf8_lossy(&b.lock().unwrap_or_else(|e| e.into_inner())).into_owned()
+}
+
+/// Run a program. The whole process tree dies on timeout or when `cancel` is set.
+pub fn run_full(prog: &str, args: &[&str], secs: u64, cancel: Option<&AtomicBool>) -> Out {
     let mut c = Command::new(prog);
     c.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped())
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8");
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
     let Ok(mut child) = c.spawn() else {
-        return String::new();
+        return Out::default();
     };
-    let Some(mut out) = child.stdout.take() else {
-        return String::new();
-    };
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = out.read_to_end(&mut buf);
-        let _ = tx.send(buf);
-    });
-    match rx.recv_timeout(Duration::from_secs(secs)) {
-        Ok(buf) => {
-            let _ = child.wait();
-            String::from_utf8_lossy(&buf).into_owned()
+    let ((o, oh), (e, eh)) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let end = Instant::now() + Duration::from_secs(secs);
+    let mut timed_out = false;
+    loop {
+        if matches!(child.try_wait(), Ok(Some(_)) | Err(_)) {
+            break;
         }
-        Err(_) => {
-            let _ = child.kill();
+        if cancel.is_some_and(|c| c.load(SeqCst)) || Instant::now() >= end {
+            timed_out = !cancel.is_some_and(|c| c.load(SeqCst));
+            crate::job::kill_tree(&mut child);
             let _ = child.wait();
-            String::new()
+            break;
         }
+        std::thread::sleep(Duration::from_millis(25));
     }
+    // The tree is gone, so the pipes are closed and the readers end.
+    for h in [oh, eh].into_iter().flatten() {
+        let _ = h.join();
+    }
+    Out { out: text(&o), err: text(&e), timed_out }
+}
+
+fn run_prog(prog: &str, args: &[&str], secs: u64) -> String {
+    run_full(prog, args, secs, None).out
+}
+
+/// Args every yt-dlp helper call shares.
+fn base() -> Vec<&'static str> {
+    vec!["--no-warnings", "--encoding", "utf-8"]
 }
 
 pub(crate) fn run(exe: &str, args: &[&str], secs: u64) -> String {
-    let mut a = vec!["--no-warnings"];
+    run_ex(exe, args, secs, None).out
+}
+
+pub(crate) fn run_ex(exe: &str, args: &[&str], secs: u64, cancel: Option<&AtomicBool>) -> Out {
+    let mut a = base();
     a.extend(args);
-    run_prog(exe, &a, secs)
+    run_full(exe, &a, secs, cancel)
+}
+
+/// `--cookies-from-browser X` when set.
+pub fn cookie_args(cookies: &str) -> Vec<String> {
+    if cookies.is_empty() {
+        vec![]
+    } else {
+        vec!["--cookies-from-browser".into(), cookies.into()]
+    }
 }
 
 fn watch(id: &str) -> String {
@@ -147,12 +201,20 @@ pub fn parse_meta(out: &str) -> Option<Meta> {
     })
 }
 
+/// Lines of `id`, link, title. A line with only id and title (old format), or a link that is not
+/// http(s) or "NA", falls back to the YouTube watch link.
 pub fn parse_items(out: &str) -> Vec<Item> {
     out.lines()
         .filter_map(|l| {
-            l.split_once('\t').map(|(i, t)| Item {
-                url: watch(i),
-                title: t.into(),
+            let p: Vec<&str> = l.splitn(3, '\t').collect();
+            let (id, link, title) = match p[..] {
+                [i, u, t] => (i, u, t),
+                [i, t] => (i, "", t),
+                _ => return None,
+            };
+            Some(Item {
+                url: if is_web_url(link) { link.trim().into() } else { watch(id) },
+                title: title.into(),
             })
         })
         .collect()
@@ -179,37 +241,33 @@ pub fn search(exe: &str, query: &str, page: u32) -> Vec<SearchRow> {
     parse_search(&run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 60))
 }
 
-pub fn meta(exe: &str, url: &str) -> Option<Meta> {
-    parse_meta(&run(
-        exe,
-        &[
-            "--no-playlist",
-            "--skip-download",
-            "--print",
-            "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(duration_string)s",
-            "--",
-            url,
-        ],
-        45,
-    ))
+/// Args for the row title lookup. A playlist link reads its first entry only.
+pub fn meta_args(url: &str, cookies: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["--no-playlist", "--skip-download"].map(String::from).into();
+    if crate::cmd::is_playlist(url) {
+        a.extend(["--flat-playlist", "--playlist-items", "1"].map(String::from));
+    }
+    a.extend(cookie_args(cookies));
+    a.extend(
+        ["--print", "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(duration_string)s", "--", url]
+            .map(String::from),
+    );
+    a
 }
 
-pub fn playlist_titles(exe: &str, url: &str) -> Vec<String> {
-    run(
-        exe,
-        &[
-            "--flat-playlist",
-            "--yes-playlist",
-            "--print",
-            "%(playlist_index)s\t%(title)s",
-            "--",
-            url,
-        ],
-        90,
-    )
-    .lines()
-    .filter_map(|l| l.split_once('\t').map(|(_, t)| t.to_string()))
-    .collect()
+pub fn meta(exe: &str, url: &str, cookies: &str) -> Option<Meta> {
+    let a = meta_args(url, cookies);
+    parse_meta(&run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 45))
+}
+
+pub fn playlist_titles(exe: &str, url: &str, cookies: &str) -> Vec<String> {
+    let mut a: Vec<String> = ["--flat-playlist", "--yes-playlist"].map(String::from).into();
+    a.extend(cookie_args(cookies));
+    a.extend(["--print", "%(playlist_index)s\t%(title)s", "--", url].map(String::from));
+    run(exe, &a.iter().map(String::as_str).collect::<Vec<_>>(), 90)
+        .lines()
+        .filter_map(|l| l.split_once('\t').map(|(_, t)| t.to_string()))
+        .collect()
 }
 
 /// True for http and https links only.
@@ -239,8 +297,18 @@ pub fn channel_latest(exe: &str, url: &str, count: u32) -> Vec<Item> {
     ))
 }
 
-/// Empty on error.
+/// A YouTube video id: 6 to 16 letters, digits, `_` or `-`.
+pub fn valid_thumb_id(id: &str) -> bool {
+    (6..=16).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+const THUMB_MAX: u64 = 2 * 1024 * 1024;
+
+/// Empty on error, on an id that is not a video id, or on a body over 2 MB.
 pub fn thumbnail_bytes(video_id: &str) -> Vec<u8> {
+    if !valid_thumb_id(video_id) {
+        return vec![];
+    }
     let url = format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg");
     let get = || -> Result<Vec<u8>, ureq::Error> {
         let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -252,6 +320,8 @@ pub fn thumbnail_bytes(video_id: &str) -> Vec<u8> {
             .header("User-Agent", "yt-grab")
             .call()?
             .body_mut()
+            .with_config()
+            .limit(THUMB_MAX)
             .read_to_vec()
     };
     get().unwrap_or_default()
@@ -319,6 +389,14 @@ mod tests {
         assert_eq!(views_text(999_949), "999.9K views");
         assert_eq!(views_text(999_999_999), "1B views");
         assert!(is_web_url("HTTPS://x") && !is_web_url("-x") && !is_web_url("file:///c"));
+    }
+    #[test]
+    fn meta_args_rules() {
+        let has = |a: &[String], x: &str| a.iter().any(|v| v == x);
+        let a = meta_args("https://x/playlist?list=PL1", "firefox");
+        assert!(has(&a, "--flat-playlist") && has(&a, "--cookies-from-browser") && has(&a, "firefox"));
+        let b = meta_args("https://x/watch?v=1", "");
+        assert!(!has(&b, "--flat-playlist") && !has(&b, "--cookies-from-browser"));
     }
     #[test]
     fn parsers() {

@@ -1,18 +1,34 @@
 //! App self-update from GitHub releases. The installer runs only after a SHA256 match.
+//! The checksum comes from the same release, so it detects a damaged download. It is not a
+//! signature and does not prove who built the file; trust rests on GitHub and TLS.
 use sha2::{Digest, Sha256};
-use std::io::Read;
-use std::path::PathBuf;
+use std::io::{Read, Seek, Write};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const API: &str = "https://api.github.com/repos/JasonPieterK/mediagrab/releases/latest";
 const UA: &str = "MediaGrab-updater";
 const EXE: &str = "MediaGrab-Setup.exe";
+const SLIM: &str = "MediaGrab-Update.exe";
 
 /// A release that is newer than the running app.
+#[derive(Clone)]
 pub struct Release {
     pub version: String,
     pub exe_url: String,
     pub sha_url: String,
+    /// Small app-only installer (url, sha url). Older releases have none.
+    pub slim: Option<(String, String)>,
+}
+
+impl Release {
+    /// The same release, pointing at the small installer when there is one. Use for in-app updates.
+    pub fn slim(mut self) -> Self {
+        if let Some((e, s)) = self.slim.take() {
+            (self.exe_url, self.sha_url) = (e, s);
+        }
+        self
+    }
 }
 
 /// HTTP client: `total` caps the whole call; a read that stalls 30 s fails.
@@ -27,40 +43,37 @@ pub fn agent(total: Duration) -> ureq::Agent {
 /// Readable text for common HTTP errors.
 pub fn err_text(e: ureq::Error) -> String {
     match e {
-        ureq::Error::StatusCode(403 | 429) => "GitHub rate limit reached. Try again in an hour.".into(),
-        ureq::Error::StatusCode(404) => "Release not found (404).".into(),
+        ureq::Error::StatusCode(404) => "Not found (404).".into(),
+        ureq::Error::StatusCode(c) => format!("The server refused the request (HTTP {c})."),
         ureq::Error::Timeout(_) => "The server did not answer in time.".into(),
         e => e.to_string(),
     }
 }
 
-fn get_text(url: &str) -> Result<String, String> {
+fn get_text(url: &str) -> Result<String, ureq::Error> {
     agent(Duration::from_secs(30))
         .get(url)
         .header("User-Agent", UA)
-        .call()
-        .map_err(err_text)?
+        .call()?
         .body_mut()
         .read_to_string()
-        .map_err(err_text)
 }
 
-fn triple(v: &str) -> (u64, u64, u64) {
-    let mut p = v
-        .trim()
-        .trim_start_matches('v')
-        .split(['.', '-', '+'])
-        .map(|x| x.parse().unwrap_or(0));
-    (
-        p.next().unwrap_or(0),
-        p.next().unwrap_or(0),
-        p.next().unwrap_or(0),
-    )
+/// (major, minor, patch), then "is a final release", then the pre-release tag.
+/// A final release sorts above its own pre-releases: 0.3.0-rc1 < 0.3.0.
+/// shortcut: pre-release tags compare as plain text (rc10 < rc2), upgrade if tags reach 10.
+fn key(v: &str) -> ((u64, u64, u64), bool, String) {
+    let v = v.trim().trim_start_matches('v');
+    let v = v.split('+').next().unwrap_or("");
+    let (core, pre) = v.split_once('-').unwrap_or((v, ""));
+    let mut p = core.split('.').map(|x| x.parse().unwrap_or(0));
+    let t = (p.next().unwrap_or(0), p.next().unwrap_or(0), p.next().unwrap_or(0));
+    (t, pre.is_empty(), pre.to_string())
 }
 
-/// True when `latest` is a higher semver triple than `current`.
+/// True when `latest` is a higher version than `current`.
 pub fn is_newer(latest: &str, current: &str) -> bool {
-    triple(latest) > triple(current)
+    key(latest) > key(current)
 }
 
 /// One version section of CHANGELOG.md.
@@ -119,7 +132,10 @@ pub fn check(current: &str) -> Result<Option<Release>, String> {
 
 /// The latest release, with no version compare.
 pub fn latest() -> Result<Release, String> {
-    let text = get_text(API)?;
+    let text = get_text(API).map_err(|e| match e {
+        ureq::Error::StatusCode(403 | 429) => "GitHub rate limit reached. Try again in an hour.".into(),
+        e => err_text(e),
+    })?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let tag = v["tag_name"].as_str().ok_or("No tag in release")?;
     let url = |name: &str| {
@@ -133,40 +149,113 @@ pub fn latest() -> Result<Release, String> {
         version: tag.trim_start_matches('v').into(),
         exe_url: url(EXE).ok_or("Release has no installer")?,
         sha_url: url(&format!("{EXE}.sha256")).ok_or("Release has no checksum")?,
+        slim: url(SLIM).zip(url(&format!("{SLIM}.sha256"))),
     })
 }
 
 /// Download the installer to %TEMP% and verify it. `progress` gets percent 0..=100.
 /// Returns the path only when the SHA256 matches.
 pub fn download(r: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String> {
-    let want = get_text(&r.sha_url)?;
+    let want = get_text(&r.sha_url).map_err(err_text)?;
     let want = want.split_whitespace().next().unwrap_or("").to_lowercase();
-    let (mut buf, mut chunk, mut hash) = (Vec::new(), [0u8; 64 * 1024], Sha256::new());
-    let (mut total, mut last, mut tries) = (0u64, 0, 0);
+    if want.len() != 64 || !want.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Release checksum is not valid. Update stopped.".into());
+    }
+    let tmp = std::env::temp_dir();
+    // The part file is named by the checksum, so a Retry resumes the same bytes.
+    let part_name = format!("MediaGrab-Setup-{}.part", &want[..16]);
+    let part = tmp.join(&part_name);
+    // Old installers and other part files from earlier runs. One still open fails to delete; that is fine.
+    for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if n.starts_with("MediaGrab-Setup-") && (n.ends_with(".exe") || (n.ends_with(".part") && n != part_name)) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    // Unknown length (chunked) plus an early EOF looks complete. Only the checksum can tell, so retry once from scratch.
+    for attempt in 0..2 {
+        let (got, known) = fetch(&r.exe_url, &part, &progress)?;
+        if got == want {
+            let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+            let p = tmp.join(format!("MediaGrab-Setup-{}-{nanos}.exe", std::process::id()));
+            std::fs::rename(&part, &p).map_err(|e| e.to_string())?;
+            return Ok(p);
+        }
+        let _ = std::fs::remove_file(&part);
+        if known || attempt == 1 {
+            break;
+        }
+    }
+    Err("Checksum does not match. Update stopped.".into())
+}
+
+/// Append the installer to `part` (resuming from its length) while hashing it.
+/// Returns the SHA256 of the whole file and whether the server sent a length.
+fn fetch(url: &str, part: &Path, progress: &impl Fn(u32)) -> Result<(String, bool), String> {
+    const CAP: u64 = 300 * 1024 * 1024;
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(part)
+        .map_err(|e| e.to_string())?;
+    let (mut chunk, mut hash, mut done) = (vec![0u8; 64 * 1024], Sha256::new(), 0u64);
+    // Bytes from an earlier call count too: hash them first.
+    loop {
+        let n = f.read(&mut chunk).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&chunk[..n]);
+        done += n as u64;
+    }
+    let (mut total, mut last, mut tries, mut started) = (0u64, 0, 0, false);
     // A slow CDN link can stall or drop. Resume with a Range request, up to 8 times in a row.
     loop {
-        let mut req = agent(Duration::from_secs(30 * 60)).get(&r.exe_url).header("User-Agent", UA);
-        if !buf.is_empty() {
-            req = req.header("Range", format!("bytes={}-", buf.len()));
+        let mut req = agent(Duration::from_secs(30 * 60)).get(url).header("User-Agent", UA);
+        if done > 0 {
+            req = req.header("Range", format!("bytes={done}-"));
         }
-        let step = (|| -> Result<bool, String> {
-            let mut res = req.call().map_err(err_text)?;
-            if !buf.is_empty() && res.status() != 206 {
-                return Err("Server cannot resume the download.".into());
-            }
-            if total == 0 {
-                total = res.body().content_length().unwrap_or(0);
-            }
-            let mut rd = res.body_mut().with_config().limit(500 * 1024 * 1024).reader();
-            loop {
-                let n = rd.read(&mut chunk).map_err(|e| e.to_string())?;
-                if n == 0 {
-                    return Ok(true);
+        // Err = (message, worth a retry).
+        let step = (|| -> Result<(), (String, bool)> {
+            let mut res = match req.call() {
+                Ok(r) => r,
+                // The file on disk is already whole; the checksum decides.
+                Err(ureq::Error::StatusCode(416)) if done > 0 => return Ok(()),
+                Err(e) => {
+                    let retry = !matches!(e, ureq::Error::StatusCode(c) if c < 500);
+                    return Err((err_text(e), retry));
                 }
-                tries = 0;
+            };
+            if done > 0 && res.status() != 206 {
+                if started {
+                    return Err(("Server cannot resume the download.".into(), false));
+                }
+                // A stale part file and a server without Range: start over.
+                f.set_len(0).and_then(|_| f.rewind()).map_err(|e| (e.to_string(), false))?;
+                (hash, done) = (Sha256::new(), 0);
+            }
+            started = true;
+            if total == 0 {
+                total = res.body().content_length().map_or(0, |c| c + done);
+                if total > CAP {
+                    return Err(("The installer is larger than expected. Update stopped.".into(), false));
+                }
+            }
+            let mut rd = res.body_mut().with_config().limit(CAP).reader();
+            loop {
+                let n = rd.read(&mut chunk).map_err(|e| (e.to_string(), true))?;
+                if n == 0 {
+                    return Ok(());
+                }
+                f.write_all(&chunk[..n]).map_err(|e| (e.to_string(), false))?;
                 hash.update(&chunk[..n]);
-                buf.extend_from_slice(&chunk[..n]);
-                let pct = (buf.len() as u64 * 100).checked_div(total).unwrap_or(0) as u32;
+                (done, tries) = (done + n as u64, 0);
+                if done > CAP {
+                    return Err(("The installer is larger than expected. Update stopped.".into(), false));
+                }
+                let pct = (done * 100).checked_div(total).unwrap_or(0) as u32;
                 if pct != last {
                     last = pct;
                     progress(pct);
@@ -174,38 +263,21 @@ pub fn download(r: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String> 
             }
         })();
         match step {
-            Ok(_) if total == 0 || buf.len() as u64 >= total => break,
-            Ok(_) | Err(_) if tries < 8 => {
+            Ok(()) if total == 0 || done >= total => return Ok((format!("{:x}", hash.finalize()), total != 0)),
+            // Not worth a retry (4xx, write error, too big): the part file is useless, remove it.
+            Err((e, false)) => {
+                drop(f);
+                let _ = std::fs::remove_file(part);
+                return Err(e);
+            }
+            Ok(()) | Err(_) if tries < 8 => {
                 tries += 1;
                 std::thread::sleep(Duration::from_secs(2));
             }
-            Ok(_) => return Err("Download ended early. Try again.".into()),
-            Err(e) => return Err(e),
+            Ok(()) => return Err("Download ended early. Try again.".into()),
+            Err((e, _)) => return Err(e),
         }
     }
-    let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if want.len() != 64 || got != want {
-        return Err("Checksum does not match. Update stopped.".into());
-    }
-    let tmp = std::env::temp_dir();
-    // Old installers from earlier runs. One still open fails to delete; that is fine.
-    for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
-        let n = e.file_name().to_string_lossy().into_owned();
-        if n.starts_with("MediaGrab-Setup-") && n.ends_with(".exe") {
-            let _ = std::fs::remove_file(e.path());
-        }
-    }
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let p = tmp.join(format!("MediaGrab-Setup-{}-{nanos}.exe", std::process::id()));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&p)
-        .map_err(|e| e.to_string())?;
-    std::io::Write::write_all(&mut f, &buf).map_err(|e| e.to_string())?;
-    Ok(p)
 }
 
 #[cfg(test)]
@@ -252,5 +324,15 @@ mod tests {
         assert!(is_newer("1.0.0", "0.99.99"));
         assert!(!is_newer("v0.1.0", "0.1.0"));
         assert!(!is_newer("0.0.9", "0.1.0"));
+    }
+
+    #[test]
+    fn prerelease_sorts_below_release() {
+        assert!(is_newer("0.3.0", "0.3.0-rc1"));
+        assert!(!is_newer("0.3.0-rc1", "0.3.0"));
+        assert!(is_newer("0.3.0-rc2", "0.3.0-rc1"));
+        assert!(is_newer("0.3.0-rc1", "0.2.9"));
+        assert!(!is_newer("0.3.0-rc1", "0.3.0-rc1"));
+        assert!(!is_newer("0.3.0+build5", "0.3.0"));
     }
 }

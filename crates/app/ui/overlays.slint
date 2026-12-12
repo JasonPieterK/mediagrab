@@ -1,7 +1,7 @@
 // v0.3.0 shell parts: drop overlay, command palette, undo toast, skeleton rows, empty state, look settings, job detail.
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
-import { Icon, Button, Card, OptRow } from "components.slint";
+import { Icon, Button, Card, OptRow, Focus } from "components.slint";
 import { JobItem } from "state.slint";
 import { Shell } from "shell.slint";
 
@@ -141,8 +141,11 @@ export component LookRows inherits VerticalLayout {
                 background: k == 0 ? Theme.acc-def : Theme.swatches[k - 1];
                 border-width: 2px; border-color: Theme.accent-idx == k ? Theme.text : transparent;
                 accessible-role: button; accessible-label: k == 0 ? "Theme default accent" : "Accent " + k;
+                accessible-checkable: true; accessible-checked: Theme.accent-idx == k;
+                accessible-action-default => { Theme.accent-idx = k; Shell.look-changed(); }
                 transform-scale: sw.pressed ? Theme.pop : 1.0;
                 animate transform-scale { duration: Theme.d(140ms); easing: Theme.curve; }
+                Focus { radius: 11px; act => { Theme.accent-idx = k; Shell.look-changed(); } }
                 sw := TouchArea { clicked => { Theme.accent-idx = k; Shell.look-changed(); } }
             }
         }
@@ -151,6 +154,20 @@ export component LookRows inherits VerticalLayout {
         track := Rectangle {
             width: 180px; height: 24px;
             accessible-role: slider; accessible-label: "Text size";
+            accessible-value: Math.round(Theme.scale * 100) + " percent";
+            accessible-value-minimum: 90; accessible-value-maximum: 125; accessible-value-step: 5;
+            accessible-action-increment => { Theme.scale = Math.min(1.25, Math.round(Theme.scale * 100 + 5) / 100); Shell.look-changed(); }
+            accessible-action-decrement => { Theme.scale = Math.max(0.9, Math.round(Theme.scale * 100 - 5) / 100); Shell.look-changed(); }
+            // Arrow keys step by 5 percent while the slider has focus.
+            sf := FocusScope {
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if e.text == Key.LeftArrow || e.text == Key.DownArrow { Theme.scale = Math.max(0.9, Math.round(Theme.scale * 100 - 5) / 100); Shell.look-changed(); return accept; }
+                    if e.text == Key.RightArrow || e.text == Key.UpArrow { Theme.scale = Math.min(1.25, Math.round(Theme.scale * 100 + 5) / 100); Shell.look-changed(); return accept; }
+                    reject
+                }
+                Rectangle { x: -3px; y: -1px; width: parent.width + 6px; height: parent.height + 2px; border-radius: Theme.r2; border-width: 2px; border-color: Theme.acc; visible: sf.has-focus; }
+            }
             Rectangle { y: 10px; height: 4px; border-radius: 2px; background: Theme.line; }
             Rectangle { y: 10px; height: 4px; border-radius: 2px; background: Theme.acc; width: (Theme.scale - 0.9) / 0.35 * (parent.width - 16px) + 8px; }
             Rectangle { x: (Theme.scale - 0.9) / 0.35 * (parent.width - 16px); y: 4px; width: 16px; height: 16px; border-radius: 8px; background: Theme.text; }
@@ -182,8 +199,8 @@ export component JobDetail inherits VerticalLayout {
     Text { text: Shell.det-lines; color: Theme.gray; font-size: Theme.fs-small; wrap: word-wrap; }
     HorizontalLayout {
         spacing: Theme.s2;
-        Button { text: "Move up"; opacity: n > 0 ? 1 : 0.4; clicked => { Shell.move-job(n, -1); } }
-        Button { text: "Move down"; icon: "caret-down"; opacity: n < count - 1 ? 1 : 0.4; clicked => { Shell.move-job(n, 1); } }
+        Button { text: "Move up"; opacity: n > 0 ? 1 : 0.4; clicked => { if n > 0 { Shell.move-job(n, -1); } } }
+        Button { text: "Move down"; icon: "caret-down"; opacity: n < count - 1 ? 1 : 0.4; clicked => { if n < count - 1 { Shell.move-job(n, 1); } } }
         Rectangle { }
         Button { text: "Close"; ghost: true; clicked => { Shell.job-sel = -1; } }
     }

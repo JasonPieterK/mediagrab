@@ -40,7 +40,7 @@ export global LibState {
 
 export component HistFilters inherits HorizontalLayout {
     spacing: Theme.s3;
-    Field { width: 220px; placeholder: "Search titles"; text <=> LibState.hist-q; edited => { LibState.hist-changed(); } }
+    Field { min-width: 80px; preferred-width: 220px; horizontal-stretch: 1; placeholder: "Search titles"; text <=> LibState.hist-q; edited => { LibState.hist-changed(); } }
     Segmented { items: ["All", "MP3", "MP4", "FLAC", "Other"]; seg-w: 56px; current <=> LibState.hist-fmt; selected => { LibState.hist-changed(); } }
     Segmented { items: ["Any date", "7 days", "30 days"]; seg-w: 74px; current <=> LibState.hist-days; selected => { LibState.hist-changed(); } }
 }
@@ -63,21 +63,31 @@ export component LibraryOptions inherits Rectangle {
 component Modal inherits Rectangle {
     in property <bool> open;
     in property <length> w: 380px;
+    // Esc: the skip or cancel action of the dialog.
+    callback cancel();
     visible: self.opacity > 0;
+    changed open => { if self.open { fs.focus(); } }
     opacity: open ? 1 : 0;
     animate opacity { duration: Theme.d(200ms); easing: Theme.curve; }
     background: #00000080;
     TouchArea { }
+    fs := FocusScope {
+      enabled: root.open;
+      key-pressed(e) => {
+          if e.text == Key.Escape { root.cancel(); return accept; }
+          reject
+      }
     Rectangle {
         width: root.w; height: lay.preferred-height;
         Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
         TouchArea { }
         lay := VerticalLayout { padding: Theme.s5; spacing: Theme.s3; @children }
     }
+    }
 }
 
 export component LibDialogs inherits Rectangle {
-    Modal { open: LibState.dup-open;
+    Modal { open: LibState.dup-open; cancel => { LibState.dup-skip(); }
         Text { text: "Already downloaded"; color: Theme.text; font-size: 18px; font-weight: 700; }
         Text { text: LibState.dup-msg; color: Theme.gray; wrap: word-wrap; }
         HorizontalLayout { spacing: Theme.s2; padding-top: Theme.s2; alignment: end;
@@ -86,7 +96,7 @@ export component LibDialogs inherits Rectangle {
             Button { text: "Download again"; primary: true; clicked => { LibState.dup-again(); } }
         }
     }
-    Modal { open: LibState.tag-open; w: 420px;
+    Modal { open: LibState.tag-open; w: 420px; cancel => { LibState.tag-skip(); }
         Text { text: "Edit tags"; color: Theme.text; font-size: 18px; font-weight: 700; }
         Text { text: LibState.tag-file; color: Theme.gray; font-size: Theme.fs-small; overflow: elide; }
         Field { placeholder: "Title"; text <=> LibState.tag-title; }

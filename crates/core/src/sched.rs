@@ -21,16 +21,41 @@ pub fn parse_hhmm(s: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
-/// Seconds from `now` (seconds after midnight) to the next start. 0 during the start minute.
-pub fn secs_until(now: u32, hhmm: &str) -> Option<u32> {
-    let t = parse_hhmm(hhmm)? * 60;
-    Some(if (t..t + 60).contains(&now) {
+/// True when the clock went from before `t` to at or after `t` between two checks (also over midnight).
+/// All values are seconds after midnight.
+pub fn crossed(prev: u32, now: u32, t: u32) -> bool {
+    if prev <= now {
+        prev < t && t <= now
+    } else {
+        t > prev || t <= now // wrapped past midnight
+    }
+}
+
+fn until(now: u32, t: u32) -> u32 {
+    if (t..t + 60).contains(&now) {
         0
     } else if now < t {
         t - now
     } else {
         86_400 - now + t
-    })
+    }
+}
+
+/// Seconds from `now` (seconds after midnight) to the next start. 0 during the start minute, and
+/// when the start time passed since the last call (sleep or a stalled UI). A last call older than
+/// 5 min is ignored, so arming after the time passed does not fire at once.
+pub fn secs_until(now: u32, hhmm: &str) -> Option<u32> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static LAST: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
+    let t = parse_hhmm(hhmm)? * 60;
+    let prev = {
+        let mut g = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let p = g.filter(|(_, at)| at.elapsed() < Duration::from_secs(300)).map(|(n, _)| n);
+        *g = Some((now, Instant::now()));
+        p
+    };
+    Some(if prev.is_some_and(|p| crossed(p, now, t)) { 0 } else { until(now, t) })
 }
 
 /// "2 h 10 min", "5 min", "under 1 min".
@@ -151,11 +176,23 @@ mod tests {
     #[test]
     fn next_start() {
         let h = |h: u32, m: u32| h * 3600 + m * 60;
-        assert_eq!(secs_until(h(22, 0), "23:30"), Some(5400));
-        assert_eq!(secs_until(h(23, 30) + 20, "23:30"), Some(0));
-        assert_eq!(secs_until(h(23, 31), "23:30"), Some(86_400 - 60));
-        assert_eq!(secs_until(h(23, 0), "01:00"), Some(7200));
+        assert_eq!(until(h(22, 0), h(23, 30)), 5400);
+        assert_eq!(until(h(23, 30) + 20, h(23, 30)), 0);
+        assert_eq!(until(h(23, 31), h(23, 30)), 86_400 - 60);
+        assert_eq!(until(h(23, 0), h(1, 0)), 7200);
         assert_eq!(secs_until(0, "bad"), None);
+    }
+    #[test]
+    fn start_time_skipped_by_a_stall() {
+        let h = |h: u32, m: u32| h * 3600 + m * 60;
+        // Checked at 02:59:59, next at 03:10: 03:00 passed in between.
+        assert!(crossed(h(2, 59), h(3, 10), h(3, 0)));
+        assert!(!crossed(h(3, 10), h(3, 11), h(3, 0)));
+        assert!(!crossed(h(2, 0), h(2, 30), h(3, 0)));
+        // Over midnight: 23:50 to 00:20 passes 00:05, not 01:00.
+        assert!(crossed(h(23, 50), h(0, 20), h(0, 5)));
+        assert!(crossed(h(23, 50), h(0, 20), h(23, 55)));
+        assert!(!crossed(h(23, 50), h(0, 20), h(1, 0)));
     }
     #[test]
     fn text() {

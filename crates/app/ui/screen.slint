@@ -18,12 +18,12 @@ export component Head inherits HorizontalLayout {
     in property <string> title;
     in property <string> lead;
     spacing: Theme.s2;
+    // Takes the free width and elides, so a long lead never pushes the buttons out.
     VerticalLayout {
-        alignment: end;
-        Text { text: title; color: Theme.text; font-size: Theme.fs-h1; font-weight: 700; }
-        Text { text: lead; color: Theme.gray; font-size: Theme.fs; }
+        alignment: end; horizontal-stretch: 1; min-width: 120px;
+        Text { text: title; color: Theme.text; font-size: Theme.fs-h1; font-weight: 700; overflow: elide; }
+        Text { text: lead; color: Theme.gray; font-size: Theme.fs; overflow: elide; }
     }
-    Rectangle { }
     HorizontalLayout { alignment: end; spacing: Theme.s2; @children }
 }
 

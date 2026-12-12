@@ -1,7 +1,7 @@
 // Progress bar, job row, toast and the animated done check.
 import { Squircle } from "squircle.slint";
 import { Theme } from "theme.slint";
-import { Icon, IconButton, Pill } from "components.slint";
+import { Icon, IconButton, Pill, Focus } from "components.slint";
 import { JobItem, AppState } from "state.slint";
 
 // Motions 25 and 26.
@@ -47,7 +47,7 @@ export component JobRow inherits Rectangle {
     in property <bool> compact: false;
     in property <int> i: 0;
     callback pause(); callback cancel(); callback retry(); callback select();
-    private property <length> full: compact ? 56px : (job.state == "error" ? 112px : 100px);
+    private property <length> full: compact ? 56px : (job.state == "error" && job.err != "" ? 100px + Theme.fs-small * 2.8 - 16px : 100px);
     private property <bool> open: job.opened && !job.removing;
     private property <bool> live: job.state == "running" || job.state == "paused";
     height: open ? full : 0px;
@@ -63,12 +63,23 @@ export component JobRow inherits Rectangle {
         animate background { duration: Theme.t(120ms); easing: Theme.curve; }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         hov := TouchArea { clicked => { root.select(); } }
+        // Keyboard: Enter or Space selects the row. The ring sits inside, because the row clips.
+        rf := FocusScope {
+            focus-on-click: false;
+            accessible-role: button; accessible-label: job.title;
+            accessible-action-default => { root.select(); }
+            key-pressed(e) => {
+                if e.text == Key.Return || e.text == " " { root.select(); return accept; }
+                reject
+            }
+            Rectangle { border-width: 2px; border-color: Theme.acc; border-radius: Theme.r2; visible: rf.has-focus; }
+        }
         VerticalLayout {
             padding: Theme.s4; padding-top: Theme.s3; padding-bottom: Theme.s3; spacing: Theme.s2;
             HorizontalLayout {
                 spacing: Theme.s3; height: 36px;
                 Rectangle {
-                    width: 36px; height: 36px;
+                    width: pic ? 64px : 36px; height: 36px;
                     private property <bool> pic: job.thumb.width > 0;
                     Squircle { radius: Theme.r2; background: Theme.hover; visible: !pic; }
                     // Rectangle, not Squircle: the image needs a clip.
@@ -77,6 +88,7 @@ export component JobRow inherits Rectangle {
                         Image { source: job.thumb; width: parent.width; height: parent.height; image-fit: cover; }
                     }
                     Icon { name: job.icon; tint: Theme.gray; x: 9px; y: 9px; visible: job.state != "done" && !pic; }
+                    if pic && job.state == "done": Rectangle { x: 7px; y: 7px; width: 22px; height: 22px; border-radius: 11px; background: Theme.bg; }
                     DoneTick { on: job.state == "done"; x: 7px; y: 7px; }
                 }
                 VerticalLayout {
@@ -84,12 +96,15 @@ export component JobRow inherits Rectangle {
                     Text { text: job.title; color: Theme.text; font-size: Theme.fs; font-weight: 500; overflow: elide; }
                     HorizontalLayout {
                         Text {
-                            text: job.state == "error" && job.err != "" ? job.err : job.sub;
-                            color: job.state == "error" ? Theme.red-f : Theme.gray; font-size: Theme.fs-small; overflow: elide;
+                            text: job.state == "error" && job.err != "" && compact ? job.err : job.sub;
+                            color: job.state == "error" ? Theme.red-f : Theme.gray; font-size: Theme.fs-small; overflow: elide; horizontal-stretch: 0;
                         }
-                        if job.state != "error" || job.err == "": Text {
+                        if (job.state != "error" || job.err == "" || !compact) && job.title != job.host: Text {
                             text: " · " + job.host;
-                            color: link.has-hover ? Theme.text : Theme.gray; font-size: Theme.fs-small;
+                            color: link.has-hover ? Theme.text : Theme.gray; font-size: Theme.fs-small; horizontal-stretch: 1;
+                            accessible-role: button; accessible-label: "Open " + job.host;
+                            accessible-action-default => { AppState.open-file(job.url); }
+                            Focus { radius: Theme.r1; act => { AppState.open-file(job.url); } }
                             link := TouchArea { mouse-cursor: pointer; clicked => { AppState.open-file(job.url); } }
                         }
                     }
@@ -106,10 +121,14 @@ export component JobRow inherits Rectangle {
                 if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; tip-left: true; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
             }
             if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
-            if !compact: HorizontalLayout {
+            // A failed job shows its error here, up to two lines, instead of speed and ETA.
+            if !compact && job.state == "error" && job.err != "": Text {
+                text: job.err; color: Theme.red-f; font-size: Theme.fs-small; wrap: word-wrap; overflow: elide; max-height: Theme.fs-small * 2.8;
+            }
+            if !compact && !(job.state == "error" && job.err != ""): HorizontalLayout {
                 spacing: Theme.s4; height: 16px;
-                Text { text: job.state == "paused" ? "Paused" : job.speed; color: Theme.gray; font-size: Theme.fs-small; }
-                Text { text: job.state == "done" ? "" : "ETA " + job.eta; color: Theme.gray; font-size: Theme.fs-small; }
+                Text { text: job.state == "paused" ? "Paused" : job.state == "error" || job.state == "done" ? "" : job.speed; color: Theme.gray; font-size: Theme.fs-small; }
+                Text { text: job.state == "done" || job.state == "error" || job.state == "paused" ? "" : "ETA " + job.eta; color: Theme.gray; font-size: Theme.fs-small; }
                 Text { text: job.pos; color: Theme.gray; font-size: Theme.fs-small; }
                 Rectangle { }
                 Text { text: Math.round(job.pct) + "%"; color: Theme.text; font-size: Theme.fs-small; font-weight: 500; }
@@ -122,18 +141,24 @@ export component JobRow inherits Rectangle {
 export component Toast inherits Rectangle {
     in property <string> text;
     in property <bool> on: false;
+    in property <bool> err: false;
     // Widest allowed; the window passes its width minus margins so long text elides.
     in property <length> max-w: 100000px;
     width: min(row.preferred-width + 2 * Theme.s4, max(0px, root.max-w));
     height: 44px;
-    Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
     opacity: on ? 1 : 0;
     transform-scale: on || !Theme.spring ? 1.0 : 0.9;
     animate opacity { duration: Theme.d(220ms); easing: Theme.curve; }
     animate transform-scale { duration: Theme.dur-pop; easing: Theme.spring-pop; }
-    row := HorizontalLayout {
-        padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3; alignment: center;
-        VerticalLayout { alignment: center; Icon { name: "check-circle"; tint: Theme.green-f; } }
-        Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; }
+    // The rise lives here, so a window resize moves the toast without animating.
+    Rectangle {
+        y: on || Theme.reduce ? 0px : 16px;
+        animate y { duration: Theme.dur-soft; easing: Theme.spring-soft; }
+        Squircle { radius: Theme.r3; background: Theme.bg; border-width: 1px; border-color: Theme.line; }
+        row := HorizontalLayout {
+            padding-left: Theme.s4; padding-right: Theme.s4; spacing: Theme.s3; alignment: center;
+            VerticalLayout { alignment: center; Icon { name: root.err ? "warning" : "check-circle"; tint: root.err ? Theme.red-f : Theme.green-f; } }
+            Text { text: root.text; color: Theme.text; font-size: Theme.fs; vertical-alignment: center; overflow: elide; }
+        }
     }
 }

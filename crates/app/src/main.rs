@@ -33,7 +33,16 @@ pub fn dev_env(name: &str) -> Option<String> {
 }
 
 /// Results list no longer shows a search: hide the pager and forget the query.
-fn reset_search(st: &AppState) {
+/// YouTube video id of a watch or short link, or "" when none is found.
+pub fn video_id(url: &str) -> &str {
+    let t = match url.split_once("v=") {
+        Some((_, r)) => r,
+        None => url.rsplit('/').next().unwrap_or_default(),
+    };
+    t.split(['&', '?']).next().unwrap_or_default()
+}
+
+pub fn reset_search(st: &AppState) {
     st.set_search_q("".into());
     st.set_search_page(1);
     st.set_search_more(false);
@@ -56,15 +65,18 @@ const MODES: [Mode; 7] = [
     Mode::Gif,
 ];
 
-/// Small in-app message. Hides itself after 3 s.
+/// Small in-app message. Hides itself after 3 s, up to 6 s for long text. Failure wording shows the error look.
 pub fn toast(a: &App, msg: &str) {
     let Some(ui) = a.ui.upgrade() else { return };
     let st = ui.global::<AppState>();
+    let low = msg.to_lowercase();
+    st.set_toast_err(["failed", "could not", "not saved", "not found", "error"].iter().any(|k| low.contains(k)));
     st.set_toast(msg.into());
     st.set_toast_on(true);
     let w = a.ui.clone();
+    let secs = (msg.chars().count() as u64 / 15).clamp(3, 6);
     a.toast_timer
-        .start(TimerMode::SingleShot, Duration::from_secs(3), move || {
+        .start(TimerMode::SingleShot, Duration::from_secs(secs), move || {
             if let Some(u) = w.upgrade() {
                 u.global::<AppState>().set_toast_on(false);
             }
@@ -114,7 +126,24 @@ pub fn refresh_history(ui: &MainWindow, a: &App) {
             }
         })
         .collect();
-    st.set_hist(ModelRc::new(VecModel::from(hist)));
+    // Update the one model in place, so the list keeps its scroll position.
+    let cur = st.get_hist();
+    if let Some(vm) = cur.as_any().downcast_ref::<VecModel<HistItem>>() {
+        for (i, h) in hist.iter().enumerate() {
+            if i < vm.row_count() {
+                if vm.row_data(i).as_ref() != Some(h) {
+                    vm.set_row_data(i, h.clone());
+                }
+            } else {
+                vm.push(h.clone());
+            }
+        }
+        while vm.row_count() > hist.len() {
+            vm.remove(vm.row_count() - 1);
+        }
+    } else {
+        st.set_hist(ModelRc::new(VecModel::from(hist)));
+    }
     let s = &a.data.stats;
     st.set_st_files(s.files as i32);
     st.set_st_gb((s.bytes as f64 / 1_073_741_824.0) as f32);
@@ -215,7 +244,15 @@ fn open_file(p: &str, select: bool) {
 /// Fetch and decode a YouTube thumbnail off the UI thread, then put it in result row `n` if it still shows `id`.
 pub fn load_thumb(w: slint::Weak<MainWindow>, n: usize, id: String) {
     std::thread::spawn(move || {
-        let Ok(img) = image::load_from_memory(&ytdlp::thumbnail_bytes(&id)) else {
+        let bytes = ytdlp::thumbnail_bytes(&id);
+        // Decode with limits: a hostile image must not allocate without bound.
+        let Some(img) = (|| {
+            let mut r = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+            let mut lim = image::Limits::default();
+            (lim.max_image_width, lim.max_image_height, lim.max_alloc) = (Some(4096), Some(4096), Some(64 << 20));
+            r.limits(lim);
+            r.decode().ok()
+        })() else {
             return;
         };
         let rgb = img.to_rgb8();
@@ -249,9 +286,9 @@ fn add_lines(a: &mut App, ui: &MainWindow, text: &str) -> usize {
     let n = added.len();
     if n > 0 && a.data.opts.preview {
         if let (Some(exe), Some(url)) = (a.exe.clone(), added.iter().find(|w| is_playlist(w))) {
-            let url = url.trim().to_string();
+            let (url, ck) = (url.trim().to_string(), a.data.opts.cookies.clone());
             std::thread::spawn(move || {
-                let t = ytdlp::playlist_titles(&exe, &url);
+                let t = ytdlp::playlist_titles(&exe, &url, &ck);
                 let msg = format!(
                     "Playlist has {} items: {}",
                     t.len(),
@@ -306,10 +343,10 @@ fn run_search(w: slint::Weak<MainWindow>, q: String, page: i32) {
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = w.upgrade() else { return };
             let st = ui.global::<AppState>();
+            st.set_search_busy(false);
             if SEARCH_ID.load(SeqCst) != id {
                 return;
             }
-            st.set_search_busy(false);
             if rows.is_empty() && page > 1 {
                 // Keep the page the user sees; there is nothing after it.
                 st.set_status("".into());
@@ -400,6 +437,10 @@ fn main() -> Result<(), slint::PlatformError> {
             if n > 0 {
                 st.set_link_text("".into());
                 st.set_status(format!("Added {n}").into());
+            } else if text.contains("http") {
+                if !ui.global::<LibState>().get_dup_open() {
+                    with(|a| toast(a, "Already in the queue"));
+                }
             } else if !text.trim().is_empty() {
                 st.invoke_search(text.into());
             }
@@ -458,11 +499,9 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(ui) = w.upgrade() else { return };
             if let Ok(t) = arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
                 let st = ui.global::<AppState>();
-                st.set_link_text(
-                    format!("{}{}\n", st.get_link_text(), t.trim())
-                        .trim_start()
-                        .into(),
-                );
+                let cur = st.get_link_text();
+                let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
+                st.set_link_text(format!("{cur}{sep}{}\n", t.trim()).trim_start().into());
             }
         }
     });
@@ -525,8 +564,12 @@ fn main() -> Result<(), slint::PlatformError> {
                 with(|a| toast(a, "Not a list file"));
                 return;
             }
-            ui.global::<AppState>()
-                .set_status(format!("Added {n} from drop").into());
+            if n > 0 {
+                ui.global::<AppState>()
+                    .set_status(format!("Added {n} from drop").into());
+            } else {
+                with(|a| toast(a, "No valid links"));
+            }
         }
     });
     st.on_start(|| {
@@ -647,7 +690,7 @@ fn main() -> Result<(), slint::PlatformError> {
         with(|a| {
             let p = store::downloads_dir().join("mediagrab_history.csv");
             let msg = match system::export_csv(&a.data.history, &p) {
-                Ok(()) => format!("Saved {}", p.display()),
+                Ok(p) => format!("Saved {}", p.display()),
                 Err(e) => format!("Export failed: {e}"),
             };
             toast(a, &msg);
@@ -657,15 +700,11 @@ fn main() -> Result<(), slint::PlatformError> {
         let w = w.clone();
         move || {
             let Some(ui) = w.upgrade() else { return };
+            // History is an editable file: share only files that sit under the download folder.
+            let dest = ui.global::<AppState>().get_o_dest();
             with(|a| {
-                let paths: Vec<PathBuf> = a
-                    .data
-                    .history
-                    .iter()
-                    .map(|h| PathBuf::from(&h.path))
-                    .filter(|p| p.is_file())
-                    .take(20)
-                    .collect();
+                let root = if dest.is_empty() { store::downloads_dir() } else { PathBuf::from(dest.as_str()) };
+                let paths = share::files_under(a.data.history.iter().map(|h| PathBuf::from(&h.path)), &root, 20);
                 if paths.is_empty() {
                     return toast(a, "Nothing to share yet.");
                 }
@@ -742,8 +781,10 @@ fn main() -> Result<(), slint::PlatformError> {
                 with(|a| toast(a, "Paste a channel link, then press Channels to follow it."));
                 return;
             }
-            ui.global::<AppState>()
-                .set_status(format!("Checking {} channels...", chans.len()).into());
+            let st = ui.global::<AppState>();
+            st.set_status(format!("Checking {} channels...", chans.len()).into());
+            st.set_results(ModelRc::default());
+            st.set_search_busy(true);
             let w = w.clone();
             let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
             std::thread::spawn(move || {
@@ -756,9 +797,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     if SEARCH_ID.load(SeqCst) != id {
                         return;
                     }
+                    let w = ui.as_weak();
                     let rows: Vec<ResultItem> = items
                         .iter()
                         .map(|i| ResultItem {
+                            id: video_id(&i.url).into(),
                             title: i.title.as_str().into(),
                             sub: SharedString::from("new"),
                             ..Default::default()
@@ -777,7 +820,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     st.set_sel(-1);
                     st.set_search_busy(false);
                     reset_search(&st);
+                    let ids: Vec<String> = rows.iter().map(|r| r.id.to_string()).collect();
                     st.set_results(ModelRc::new(VecModel::from(rows)));
+                    for (n, id) in ids.into_iter().enumerate() {
+                        load_thumb(w.clone(), n, id);
+                    }
                 });
             });
         }
@@ -806,8 +853,12 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         }
         with(|a| {
-            if t != a.last_clip && t.trim().starts_with("http") {
-                a.last_clip = t.clone();
+            if t == a.last_clip {
+                return;
+            }
+            // Every change counts, so copying the same link again after other text queues it.
+            a.last_clip = t.clone();
+            if t.trim().starts_with("http") {
                 let n = add_lines(a, &ui, &t);
                 if n > 0 {
                     toast(a, "Link queued from clipboard.");
@@ -817,5 +868,8 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let _tray = tray::setup(&ui);
     ui.show()?;
-    slint::run_event_loop_until_quit()
+    let r = slint::run_event_loop_until_quit();
+    // Quit must not leave yt-dlp or ffmpeg running.
+    with(|a| a.kill_all());
+    r
 }

@@ -70,7 +70,12 @@ export component MainWindow inherits Window {
     public function go(n: int) {
         if n == AppState.page { return; }
         AppState.page = n; phase = 1; leave.running = true;
+        // The old screen is about to go; keep keys like Ctrl+K and Ctrl+V working.
+        ks.focus();
     }
+    // Same after the command palette closes.
+    private property <bool> pal-was: Shell.pal-open;
+    changed pal-was => { if !pal-was { ks.focus(); } }
     // Give focus back to the content so keys like Ctrl+V work again.
     function close-share() { AppState.close-share(); ks.focus(); }
     private property <int> goto-req: Shell.goto-req;
@@ -236,10 +241,9 @@ export component MainWindow inherits Window {
         y: parent.height - self.height - Theme.s5 - 56px;
     }
     Toast {
-        text: AppState.toast; on: AppState.toast-on; max-w: parent.width - 2 * Theme.s5;
+        text: AppState.toast; on: AppState.toast-on; err: AppState.toast-err; max-w: parent.width - 2 * Theme.s5;
         x: parent.width - self.width - Theme.s5;
-        y: parent.height - self.height - Theme.s5 + (AppState.toast-on ? 0px : (Theme.reduce ? 0px : 16px));
-        animate y { duration: Theme.dur-soft; easing: Theme.spring-soft; }
+        y: parent.height - self.height - Theme.s5;
     }
 
     Rectangle {
@@ -248,13 +252,14 @@ export component MainWindow inherits Window {
         opacity: AppState.share-open ? 1 : 0;
         animate opacity { duration: Theme.d(180ms); easing: Theme.curve; }
         TouchArea { clicked => { root.close-share(); } }
-        if AppState.share-open: sfs := FocusScope {
-            init => { self.focus(); }
-            key-pressed(e) => {
-                if e.text == Key.Escape { root.close-share(); return accept; }
-                reject
-            }
-        }
+        changed visible => { if self.visible && AppState.share-open { sfs.focus(); } }
+        // The card sits inside the scope, so Esc from any control in it still closes.
+        sfs := FocusScope {
+          enabled: AppState.share-open;
+          key-pressed(e) => {
+              if e.text == Key.Escape { root.close-share(); return accept; }
+              reject
+          }
         Rectangle {
             width: 340px; height: 440px;
             transform-scale: AppState.share-open || !Theme.spring ? 1.0 : 0.88;
@@ -274,6 +279,7 @@ export component MainWindow inherits Window {
                 Button { text: "Close"; primary: true; clicked => { root.close-share(); } }
             }
         }
+        }
     }
 
     if Shell.pal-open: Palette { }
@@ -281,5 +287,5 @@ export component MainWindow inherits Window {
     LibDialogs { }
     PlaylistPicker { }
     Confetti { width: parent.width; height: parent.height; }
-    WrappedDialog { }
+    WrappedDialog { closed => { ks.focus(); } }
 }

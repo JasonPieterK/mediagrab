@@ -15,7 +15,7 @@ pub struct Wrapped {
 }
 
 /// Days since 1970-01-01 for "YYYY-MM-DD". Same scale as `store::today`.
-fn day_num(s: &str) -> Option<i64> {
+pub(crate) fn day_num(s: &str) -> Option<i64> {
     let mut p = s.split('-').map(|x| x.parse::<i64>().ok());
     let (y, m, d) = (p.next()??, p.next()??, p.next()??);
     if !(1..=12).contains(&m) || !(1..=31).contains(&d) {

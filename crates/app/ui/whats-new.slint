@@ -94,7 +94,7 @@ export component WhatsNew inherits Rectangle {
                         Rectangle {
                             x: 1px; y: 1px; width: 14px; height: 14px; border-radius: 7px;
                             background: item.fixed ? Theme.teal-f : Theme.acc;
-                            Icon { name: item.fixed ? "check" : "plus"; tint: Theme.on-acc; size: 9px; x: 2.5px; y: 2.5px; }
+                            Icon { name: item.fixed ? "check" : "plus"; tint: item.fixed ? Theme.bg : Theme.on-acc; size: 9px; x: 2.5px; y: 2.5px; }
                         }
                     }
                     Text {

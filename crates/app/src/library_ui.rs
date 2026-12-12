@@ -3,7 +3,7 @@ use crate::app::App;
 use crate::{toast, with, LibState, MainWindow};
 use mediagrab_core::cmd::Mode;
 use mediagrab_core::store::FileRec;
-use mediagrab_core::{library, store, tags};
+use mediagrab_core::{library, tags};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
@@ -36,7 +36,7 @@ pub fn take_force(url: &str) -> bool {
 /// Queue the link, or ask first when history already has it. True = handled.
 pub fn add(a: &mut App, ui: &MainWindow, url: &str, mode: Mode, quality: String) -> bool {
     let url = url.trim();
-    if url.starts_with("http") {
+    if mediagrab_core::ytdlp::is_web_url(url) {
         if let Some(h) = library::find_dup(&a.data.history, url).map(|i| &a.data.history[i]) {
             let d = Dup {
                 url: url.into(),
@@ -113,17 +113,33 @@ fn show_tag(ui: &MainWindow) {
     }) else {
         return;
     };
-    let mut t = tags::read_tags(&ff, &path);
-    if t.title.is_empty() {
-        t.title = path.file_stem().map(|s| s.to_string_lossy().into()).unwrap_or_default();
-    }
-    lib.set_tag_file(path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default().into());
+    // Open at once with the file name as title; ffmpeg reads the real tags off the UI thread.
+    let name: String = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let stem: String = path.file_stem().map(|s| s.to_string_lossy().into()).unwrap_or_default();
+    lib.set_tag_file(name.as_str().into());
     lib.set_tag_cover_ok(tags::cover_ok(&path.to_string_lossy()));
-    lib.set_tag_title(t.title.into());
-    lib.set_tag_artist(t.artist.into());
-    lib.set_tag_album(t.album.into());
+    lib.set_tag_title(stem.as_str().into());
+    lib.set_tag_artist("".into());
+    lib.set_tag_album("".into());
     lib.set_tag_cover("".into());
     lib.set_tag_open(true);
+    let w = ui.as_weak();
+    std::thread::spawn(move || {
+        let t = tags::read_tags(&ff, &path);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = w.upgrade() else { return };
+            let lib = ui.global::<LibState>();
+            // Skip when the dialog moved on to another file.
+            if !lib.get_tag_open() || lib.get_tag_file() != name.as_str() {
+                return;
+            }
+            if !t.title.is_empty() {
+                lib.set_tag_title(t.title.into());
+            }
+            lib.set_tag_artist(t.artist.into());
+            lib.set_tag_album(t.album.into());
+        });
+    });
 }
 
 fn next_tag(ui: &MainWindow) -> Option<(PathBuf, Option<PathBuf>)> {
@@ -162,7 +178,7 @@ pub fn init(ui: &MainWindow) {
             with(|a| {
                 if (i as usize) < a.data.history.len() {
                     a.data.history.remove(i as usize);
-                    let _ = store::save(&a.dir, &a.data);
+                    crate::shell::save_data(a);
                     crate::refresh_history(&ui, a);
                     toast(a, "Removed from the list. The file stays on disk.");
                 }

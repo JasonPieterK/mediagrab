@@ -5,6 +5,9 @@ Unicode true
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
+!insertmacro GetParameters
+!insertmacro GetOptions
 
 !define APPNAME   "MediaGrab"
 !define PUBLISHER "Jason Pieter Kusumajaya"
@@ -20,7 +23,11 @@ Unicode true
 !define BIN_DIR   "..\dist\bin"
 
 Name "${APPNAME}"
-OutFile "..\dist\MediaGrab-Setup.exe"
+!ifdef UPDATE
+  OutFile "..\dist\MediaGrab-Update.exe" ; app only: in-app updates skip the 60 MB of yt-dlp and ffmpeg
+!else
+  OutFile "..\dist\MediaGrab-Setup.exe"
+!endif
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
 InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
 RequestExecutionLevel user
@@ -67,6 +74,7 @@ UninstPage custom un.DataPage un.DataPageLeave
 !else
   !error "mediagrab.exe not found. Run: cargo build --release -p mediagrab (or scripts/build-installer.sh)."
 !endif
+!ifndef UPDATE
 !if /FileExists "${BIN_DIR}\yt-dlp.exe"
 !else
   !error "dist\bin\yt-dlp.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
@@ -75,13 +83,18 @@ UninstPage custom un.DataPage un.DataPageLeave
 !else
   !error "dist\bin\ffmpeg.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
 !endif
+!endif
 
 Var Fresh
 
 ; Ask the app to close, then end it and its children. Same code for install and uninstall.
 !macro StopAppFn UN
 Function ${UN}StopApp
-  nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq mediagrab.exe" | find /I "mediagrab.exe"'
+  ; Only processes whose file is inside $INSTDIR: a dev copy or another yt-dlp stays alive.
+  ; The folder goes in an env var, so quotes, [ ] and wildcards in the path do no harm.
+  ; No taskkill /T: the installer can be a child of the app and must not die with it.
+  System::Call 'Kernel32::SetEnvironmentVariable(t "MG_DIR", t "$INSTDIR")'
+  nsExec::Exec `powershell -NoProfile -Command "if (Get-Process mediagrab -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:MG_DIR + '\', 'OrdinalIgnoreCase') }) { exit 0 } else { exit 1 }"`
   Pop $0
   ${If} $0 == 0
     ${IfNot} ${Silent}
@@ -89,15 +102,12 @@ Function ${UN}StopApp
       Abort
       stop_ok:
     ${EndIf}
-    ; No /F first: lets the app close itself.
-    nsExec::Exec 'taskkill /IM mediagrab.exe'
-    Pop $0
-    Sleep 3000
-    nsExec::Exec 'taskkill /F /T /IM mediagrab.exe'
+    ; Close the window first, so the app can save. Force only what is still alive after 3 s.
+    nsExec::Exec `powershell -NoProfile -Command "$$p=@(Get-Process mediagrab -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:MG_DIR + '\', 'OrdinalIgnoreCase') }); $$p | ForEach-Object { [void]$$_.CloseMainWindow() }; $$p | Wait-Process -Timeout 3 -ErrorAction SilentlyContinue; $$p | Where-Object { -not $$_.HasExited } | Stop-Process -Force"`
     Pop $0
   ${EndIf}
-  ; Children (also orphans) from this install folder only. Other yt-dlp or ffmpeg copies stay alive.
-  nsExec::Exec 'powershell -NoProfile -Command "Get-Process yt-dlp,ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like \"$INSTDIR\*\" } | Stop-Process -Force"'
+  ; Children (also orphans) from this install folder only.
+  nsExec::Exec `powershell -NoProfile -Command "Get-Process yt-dlp,ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:MG_DIR + '\', 'OrdinalIgnoreCase') } | Stop-Process -Force"`
   Pop $0
   Sleep 500
 FunctionEnd
@@ -116,8 +126,10 @@ Section "Install"
   ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
   ; So all three files go in the same folder.
   File "${EXE_USE}"
-  File "${BIN_DIR}\yt-dlp.exe"
-  File "${BIN_DIR}\ffmpeg.exe"
+  !ifndef UPDATE
+    File "${BIN_DIR}\yt-dlp.exe"
+    File "${BIN_DIR}\ffmpeg.exe"
+  !endif
   File "..\assets\icon.ico"
   SetOutPath "$INSTDIR\licenses"
   File "licenses\MIT.txt"
@@ -144,8 +156,10 @@ Section "Install"
   WriteRegStr HKCU "${UNINSTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTKEY}" "NoRepair" 1
-  ; Silent runs come from the in-app updater: start the new version again.
-  ${If} ${Silent}
+  ; The in-app updater passes /S /UPDATE: start the new version again. A plain /S install does not.
+  ${GetParameters} $0
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
     Exec '"$INSTDIR\mediagrab.exe"'
   ${EndIf}
 SectionEnd
@@ -182,12 +196,7 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
   RMDir /REBOOTOK "$INSTDIR\licenses"
   Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
-  ; Own folder only: remove files the app added later (yt-dlp updates, temp copies).
-  StrLen $0 "\${APPNAME}"
-  StrCpy $1 "$INSTDIR" "" -$0
-  ${If} $1 == "\${APPNAME}"
-    RMDir /r /REBOOTOK "$INSTDIR"
-  ${EndIf}
+  ; Never RMDir /r: the user may have picked a folder that holds their own files. This removes it only when empty.
   RMDir /REBOOTOK "$INSTDIR"
   Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   Delete /REBOOTOK "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk"
@@ -198,15 +207,7 @@ Section "Uninstall"
   ${If} $DelData == ${BST_CHECKED}
     RMDir /r "$APPDATA\yt_grab"
   ${EndIf}
-  ; Temp leftovers: downloaded updates and phone-share folders.
-  Delete "$TEMP\MediaGrab-Setup*.exe"
-  FindFirst $2 $3 "$TEMP\mg_*"
-  un.tmp_loop:
-    StrCmp $3 "" un.tmp_done
-    RMDir /r "$TEMP\$3"
-    Delete "$TEMP\$3"
-    FindNext $2 $3
-    Goto un.tmp_loop
-  un.tmp_done:
-  FindClose $2
+  ; Temp leftovers: downloaded updates. The app makes no other temp files.
+  Delete "$TEMP\MediaGrab-Setup-*.exe"
+  Delete "$TEMP\MediaGrab-Setup-*.part"
 SectionEnd

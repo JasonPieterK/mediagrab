@@ -87,6 +87,7 @@ export global AppState {
     // toast
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
+    in-out property <bool> toast-err: false;
 
     callback add-link(); callback paste(); callback search(string); callback search-next(); callback search-prev(); callback pick-result(int);
     callback load-txt(); callback drop-files(data-transfer); callback start(); callback pause-job(int); callback cancel-job(int); callback retry-job(int);
