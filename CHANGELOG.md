@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.9 - 2026-12-16
 ### Fixed
 - Finished rows have a Download again button. Before, a link that was already saved showed "Already saved" with no way to get it again.
 - Pasting a link whose row is done, or choosing Download again in the Already downloaded dialog, now queues it. Before, nothing happened.
