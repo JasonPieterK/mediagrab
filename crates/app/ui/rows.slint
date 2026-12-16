@@ -122,6 +122,7 @@ export component JobRow inherits Rectangle {
                 if compact && job.state != "done": IconButton { icon: "x"; tip: "Cancel"; tip-left: true; danger: true; lit: hov.has-hover; clicked => { root.cancel(); } }
                 if job.state == "done" && job.path != "": IconButton { icon: "play"; tip: "Open file"; tip-left: true; lit: hov.has-hover; clicked => { AppState.open-file(job.path); } }
                 if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; tip-left: true; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
+                if job.state == "done": IconButton { icon: "arrow-clockwise"; tip: "Download again"; tip-left: true; lit: hov.has-hover; clicked => { root.retry(); } }
             }
             if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
             // A failed job shows its error here, up to two lines, instead of speed and ETA.

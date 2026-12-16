@@ -82,7 +82,7 @@ pub fn route(a: &mut App, url: &str, mode: Mode, q: String) -> bool {
     let known = a
         .entries
         .iter()
-        .any(|e| dup_key(&e.url) == key && e.st != St::Cancelled);
+        .any(|e| dup_key(&e.url) == key && !matches!(e.st, St::Cancelled | St::Done));
     if !known
         && url.starts_with("http")
         && is_playlist(url)

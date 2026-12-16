@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+### Fixed
+- Finished rows have a Download again button. Before, a link that was already saved showed "Already saved" with no way to get it again.
+- Pasting a link whose row is done, or choosing Download again in the Already downloaded dialog, now queues it. Before, nothing happened.
+
 ## 0.8.8 - 2026-12-12
 ### Fixed
 - Updates install the new version even while the old one is still closing. Before, the update could run and leave the old version in place.

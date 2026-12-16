@@ -82,7 +82,7 @@ impl App {
             || self
                 .entries
                 .iter()
-                .any(|e| dup_key(&e.url) == dup_key(url) && e.st != St::Cancelled)
+                .any(|e| dup_key(&e.url) == dup_key(url) && !matches!(e.st, St::Cancelled | St::Done))
         {
             return false;
         }
@@ -482,8 +482,10 @@ impl App {
             }
         }
     }
+    /// Failed rows try again; done rows download again, past the skip archive.
     pub fn retry(&mut self, i: usize) {
-        if let Some(e) = self.entries.get_mut(i).filter(|e| e.st == St::Error) {
+        if let Some(e) = self.entries.get_mut(i).filter(|e| matches!(e.st, St::Error | St::Done)) {
+            e.force |= e.st == St::Done;
             e.st = St::Queued;
             e.job = None;
             e.shared = None;
