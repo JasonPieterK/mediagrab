@@ -193,7 +193,7 @@ export component HomeScreen inherits Screen {
     Card {
         VerticalLayout {
             if AppState.jobs.length == 0: Hop { text: "The queue is empty."; }
-            for j[n] in AppState.jobs: JobRow { job: j; compact: true; i: n; cancel => { AppState.cancel-job(n); } }
+            for j[n] in AppState.jobs: JobRow { job: j; compact: true; i: n; cancel => { AppState.cancel-job(n); } retry => { AppState.retry-job(n); } }
         }
     }
 }
