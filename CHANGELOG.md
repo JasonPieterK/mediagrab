@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.10 - 2026-12-20
+### Fixed
+- A single video link that carries a YouTube Mix list (`list=RD`) downloads one video. Before, it opened the playlist picker.
+
 ## 0.8.9 - 2026-12-16
 ### Fixed
 - Finished rows have a Download again button. Before, a link that was already saved showed "Already saved" with no way to get it again.
