@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.11 - 2026-12-20
+### New
+- Each finished download has a trash button. It moves the saved file to the Recycle Bin and removes the row.
+- Right-click a download for a menu: Open file, Show in folder, Download again, Move to Recycle Bin, Remove from list.
+### Fixed
+- A video with no sound shows "This video has no sound, so there is no MP3 to save." Before, it showed an ffprobe warning.
+
 ## 0.8.10 - 2026-12-20
 ### Fixed
 - A single video link that carries a YouTube Mix list (`list=RD`) downloads one video. Before, it opened the playlist picker.

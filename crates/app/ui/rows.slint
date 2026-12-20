@@ -65,6 +65,18 @@ export component JobRow inherits Rectangle {
         animate background { duration: Theme.t(120ms); easing: Theme.curve; }
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         hov := TouchArea { clicked => { root.select(); } }
+        // Right-click menu. Declared before the layout, so the buttons still get their clicks.
+        ContextMenuArea {
+            width: parent.width; height: parent.height;
+            Menu {
+                MenuItem { title: "Open file"; activated => { if job.path != "" { AppState.open-file(job.path); } } }
+                MenuItem { title: "Show in folder"; activated => { if job.path != "" { AppState.reveal(job.path); } } }
+                MenuItem { title: "Download again"; activated => { root.retry(); } }
+                MenuItem { title: "Move to Recycle Bin"; activated => { if job.path != "" { AppState.trash-job(root.i); } } }
+                MenuItem { title: "Remove from list"; activated => { root.cancel(); } }
+            }
+            Rectangle { }
+        }
         // Keyboard: Enter or Space selects the row. The ring sits inside, because the row clips.
         rf := FocusScope {
             focus-on-click: false;
@@ -123,6 +135,7 @@ export component JobRow inherits Rectangle {
                 if job.state == "done" && job.path != "": IconButton { icon: "play"; tip: "Open file"; tip-left: true; lit: hov.has-hover; clicked => { AppState.open-file(job.path); } }
                 if job.state == "done" && job.path != "": IconButton { icon: "folder-open"; tip: "Show in folder"; tip-left: true; lit: hov.has-hover; clicked => { AppState.reveal(job.path); } }
                 if job.state == "done": IconButton { icon: "arrow-clockwise"; tip: "Download again"; tip-left: true; lit: hov.has-hover; clicked => { root.retry(); } }
+                if job.state == "done" && job.path != "": IconButton { icon: "trash"; tip: "Move to Recycle Bin"; tip-left: true; danger: true; lit: hov.has-hover; clicked => { AppState.trash-job(root.i); } }
             }
             if !compact: ProgressBar { value: job.pct / 100; state: job.state; }
             // A failed job shows its error here, up to two lines, instead of speed and ETA.

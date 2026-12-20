@@ -585,6 +585,9 @@ fn main() -> Result<(), slint::PlatformError> {
     st.on_retry_job(|i| {
         with(|a| a.retry(i as usize));
     });
+    st.on_trash_job(|i| {
+        with(|a| a.trash(i as usize));
+    });
     st.on_toggle_sel(|i| {
         with(|a| a.toggle_sel(i as usize));
     });

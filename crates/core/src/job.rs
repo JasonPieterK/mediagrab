@@ -37,6 +37,7 @@ const TRANSIENT: [&str; 12] = [
     "reset by peer",
     "eof occurred",
 ];
+pub const NO_SOUND: &str = "This video has no sound, so there is no MP3 to save.";
 pub const MAX_ATTEMPTS: u32 = 3;
 /// Retry on network, HTTP 5xx or timeout errors, never on a fatal one.
 pub fn should_retry(err: &str, attempts: u32) -> bool {
@@ -80,6 +81,11 @@ fn clean(s: &str) -> String {
 /// Parse one output line (T| F| P| or ERROR).
 pub fn parse_line(s: &mut Snapshot, line: &str) {
     let line = line.trim();
+    // ffprobe finds no audio track: the clip is silent, so there is nothing to extract.
+    if line.contains("unable to obtain file audio codec") {
+        s.err = NO_SOUND.into();
+        return;
+    }
     let mut p = line.splitn(4, '|');
     let mut next = || p.next().unwrap_or("");
     if line.starts_with("T|") {
@@ -496,5 +502,11 @@ mod tests {
         assert_eq!(s.err, "[x] Video unavailable");
         parse_line(&mut s, "ERROR: login required");
         assert!(s.err.starts_with("Instagram needs login"));
+    }
+    #[test]
+    fn no_audio_gets_clear_message() {
+        let mut s = snap("https://instagram.com/x");
+        parse_line(&mut s, "WARNING: unable to obtain file audio codec with ffprobe");
+        assert_eq!(s.err, NO_SOUND);
     }
 }

@@ -62,6 +62,19 @@ fn bps(e: &Entry) -> f64 {
     }
 }
 
+/// Move a file to the Recycle Bin (reversible). Errors are ignored: the row is removed either way.
+fn recycle(p: &str) {
+    use std::os::windows::process::CommandExt;
+    let esc = p.replace('\'', "''");
+    let script = format!(
+        "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{esc}', 'OnlyErrorDialogs', 'SendToRecycleBin')"
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(0x0800_0000)
+        .status();
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -394,6 +407,15 @@ impl App {
             self.running = false;
             self.done_ok = false;
         }
+    }
+    /// Send the saved file of row `i` to the Recycle Bin, then drop the row.
+    pub fn trash(&mut self, i: usize) {
+        let path = self.entries.get(i).and_then(|e| e.snap.files.first()).map(|f| f.path.clone());
+        if let Some(p) = path {
+            recycle(&p);
+        }
+        self.remove(i);
+        self.sync_now();
     }
     pub fn cancel_all(&mut self) {
         for i in 0..self.entries.len() {
