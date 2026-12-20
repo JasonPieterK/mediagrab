@@ -141,8 +141,13 @@ pub fn naming(key: &str) -> (&'static str, String, bool, &'static [&'static str]
     }
 }
 
+/// A watch link with `list=RD` is a YouTube Mix (auto radio): it counts as one video.
 pub fn is_playlist(url: &str) -> bool {
-    url.contains("list=") || url.contains("/playlist")
+    if url.contains("/playlist") {
+        return true;
+    }
+    let mix_video = url.contains("v=") && url.contains("list=RD");
+    url.contains("list=") && !mix_video
 }
 
 /// Fragment threads per job. Total stays near 12 connections whatever the job count.
@@ -539,5 +544,7 @@ mod tests {
         assert!(is_playlist("https://x/watch?v=1&list=2"));
         assert!(is_playlist("https://x/playlist?x"));
         assert!(!is_playlist("https://x/watch?v=1"));
+        assert!(!is_playlist("https://www.youtube.com/watch?v=cGqZB0vT-Fk&list=RDcGqZB0vT-Fk&start_radio=1"));
+        assert!(is_playlist("https://x/playlist?list=RD1"));
     }
 }
