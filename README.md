@@ -13,10 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JasonPieterK/mediagrab/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/JasonPieterK/mediagrab?color=2383E2"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-2383E2">
-  <img alt="Built with Rust" src="https://img.shields.io/badge/built%20with-Rust-orange">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <a href="https://github.com/JasonPieterK/mediagrab/releases/latest"><img alt="Release" src="https://shieldcn.dev/github/release/JasonPieterK/mediagrab.svg"></a>
+  <img alt="Platform" src="https://shieldcn.dev/badge/platform-Windows%2010%2F11-2563eb.svg">
+  <img src="https://shieldcn.dev/github/stars/JasonPieterK/mediagrab.svg" alt="GitHub stars">
+  <img alt="Built with Rust" src="https://shieldcn.dev/badge/built%20with-Rust-d97706.svg">
+  <a href="LICENSE"><img alt="License: MIT" src="https://shieldcn.dev/badge/license-MIT-7c3aed.svg"></a>
 </p>
 
 <p align="center">
