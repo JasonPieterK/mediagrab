@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+### Fixed
+- A YouTube "403 Forbidden" is tried again with a fresh link. The last try uses other YouTube clients, so it can save a lower quality.
+
 ## 0.8.11 - 2026-12-20
 ### New
 - Each finished download has a trash button. It moves the saved file to the Recycle Bin and removes the row.

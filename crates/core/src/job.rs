@@ -23,12 +23,13 @@ pub const FATAL: [&str; 12] = [
     "requested format",
 ];
 /// Only these failures are worth another try.
-const TRANSIENT: [&str; 12] = [
+const TRANSIENT: [&str; 13] = [
     "timed out",
     "timeout",
     "connection",
     "network is",
     "urlopen error",
+    "http error 403",
     "http error 5",
     "bad gateway",
     "service unavailable",
@@ -39,7 +40,27 @@ const TRANSIENT: [&str; 12] = [
 ];
 pub const NO_SOUND: &str = "This video has no sound, so there is no MP3 to save.";
 pub const MAX_ATTEMPTS: u32 = 3;
-/// Retry on network, HTTP 5xx or timeout errors, never on a fatal one.
+/// The last try asks YouTube as other clients. yt-dlp ignores this on other sites.
+const LAST_TRY_ARGS: [&str; 2] = ["--extractor-args", "youtube:player_client=android_vr,android"];
+const REFUSED: &str = "YouTube refused the download (403). Update yt-dlp, then retry.";
+
+fn is_youtube(url: &str) -> bool {
+    let host = url.split("//").nth(1).unwrap_or(url).split(['/', '?']).next().unwrap_or("");
+    let host = host.to_lowercase();
+    ["youtube.com", "youtu.be"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+}
+
+/// The command for one attempt. A 403 on the try before the last one changes the client.
+fn attempt_args(cmd: &[String], last_err: &str, attempt: u32) -> Vec<String> {
+    let mut a = cmd[1..].to_vec();
+    if attempt >= MAX_ATTEMPTS && last_err.to_lowercase().contains("http error 403") {
+        // Options go first: the command ends with "--" and the URL.
+        a.splice(0..0, LAST_TRY_ARGS.map(String::from));
+    }
+    a
+}
+
+/// Retry on network, HTTP 403 or 5xx or timeout errors, never on a fatal one.
 pub fn should_retry(err: &str, attempts: u32) -> bool {
     let low = err.to_lowercase();
     attempts < MAX_ATTEMPTS
@@ -203,14 +224,16 @@ impl Job {
         if self.killed {
             return Err(std::io::Error::other("cancelled"));
         }
-        {
+        let args = {
             let mut s = lock(&self.shared);
             s.attempts += 1;
             s.pct = 0.0;
+            let args = attempt_args(&self.cmd, &s.err, s.attempts);
             s.err.clear();
-        }
+            args
+        };
         let mut c = Command::new(&self.cmd[0]);
-        c.args(&self.cmd[1..])
+        c.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -287,6 +310,8 @@ impl Job {
         s.ok = !failed;
         if s.ok {
             s.err.clear();
+        } else if is_youtube(&s.url) && s.err.to_lowercase().contains("http error 403") {
+            s.err = REFUSED.into();
         }
         s.skipped = s.ok && s.files.is_empty();
         s.done = true;
@@ -482,6 +507,22 @@ mod tests {
         assert!(!should_retry("Requested format is not available", 1));
         assert!(!should_retry("ffmpeg exited with code 1, connection", 1));
         assert!(!should_retry("Video unavailable. connection", 1));
+    }
+    #[test]
+    fn retries_403_then_changes_client() {
+        let err = "unable to download video data: HTTP Error 403: Forbidden";
+        assert!(should_retry(err, 1) && should_retry(err, 2) && !should_retry(err, 3));
+        let cmd: Vec<String> = ["yt", "-x", "--", "url"].map(String::from).into();
+        assert_eq!(attempt_args(&cmd, err, 2), cmd[1..]);
+        let last = attempt_args(&cmd, err, 3);
+        assert_eq!(last[..2], LAST_TRY_ARGS);
+        assert_eq!(last[2..], cmd[1..]);
+        assert_eq!(attempt_args(&cmd, "timed out", 3), cmd[1..]);
+    }
+    #[test]
+    fn final_403_says_what_to_do() {
+        assert!(is_youtube("https://www.youtube.com/watch?v=1") && is_youtube("https://youtu.be/1"));
+        assert!(!is_youtube("https://notyoutube.com/1") && !is_youtube("https://vimeo.com/youtube.com"));
     }
     #[test]
     fn error_prefix_and_progress_floor() {
