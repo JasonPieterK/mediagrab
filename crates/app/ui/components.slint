@@ -222,21 +222,24 @@ export component Segmented inherits Rectangle {
     in property <bool> controlled: false;
     callback selected(int);
     function pick(i: int) { if !root.controlled { root.current = i; } root.selected(i); }
-    width: items.length * seg-w + 4px; height: 32px;
+    // seg-w is the preferred segment width. In a narrow row the segments share the space that is left.
+    private property <length> cell: items.length == 0 ? 0px : (self.width - 4px) / items.length;
+    preferred-width: items.length * seg-w + 4px; max-width: items.length * seg-w + 4px; min-width: items.length * 40px + 4px;
+    horizontal-stretch: 0; height: 32px;
     Squircle { radius: Theme.r2; background: Theme.hover; }
     Squircle {
-        y: 2px; height: parent.height - 4px; width: seg-w; radius: 5px;
+        y: 2px; height: parent.height - 4px; width: root.cell; radius: 5px;
         background: Theme.bg; border-width: 1px; border-color: Theme.line;
-        x: 2px + current * seg-w;
+        x: 2px + current * root.cell;
         animate x { duration: Theme.dur-bounce; easing: Theme.spring-bounce; }
     }
     for t[i] in items: Rectangle {
-        x: 2px + i * seg-w; width: seg-w;
+        x: 2px + i * root.cell; width: root.cell;
         accessible-role: button; accessible-label: t;
         accessible-checkable: true; accessible-checked: root.current == i;
         accessible-action-default => { root.pick(i); }
         Text {
-            text: t; font-weight: 500; font-size: Theme.fs; horizontal-alignment: center; vertical-alignment: center;
+            text: t; font-weight: 500; font-size: Math.min(Theme.fs, root.cell * 0.3); horizontal-alignment: center; vertical-alignment: center;
             transform-scale: sta.pressed ? Theme.pop : 1.0;
             animate transform-scale { duration: sta.pressed ? Theme.d(90ms) : Theme.dur-pop; easing: Theme.spring-pop; }
             color: current == i ? Theme.text : Theme.gray;
