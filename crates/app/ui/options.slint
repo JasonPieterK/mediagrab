@@ -100,7 +100,7 @@ export component OptionsScreen inherits Screen {
                         IconButton { icon: "caret-right"; tip: "Open folder"; clicked => { AppState.open-dest(); } }
                     } }
                 OptRow { icon: "moon"; title: "Theme"; sub: "Colors change with a short fade";
-                    Segmented { items: themes; seg-w: 68px; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
+                    Segmented { items: themes; seg-w: 68px; min-width: self.preferred-width; current: Theme.idx; controlled: true; selected(i) => { AppState.theme-changed(i); } } }
                 LookRows { }
                 SwitchRow { icon: "lightning-slash"; title: "Fun animations"; sub: "Springy bounces and pops"; checked <=> Theme.fun; toggled => { AppState.opts-changed(); } }
                 SwitchRow { icon: "lightning-slash"; title: "Reduce motion"; sub: "Turn off movement and fades"; checked <=> Theme.reduce; toggled => { AppState.opts-changed(); } }
