@@ -2,7 +2,7 @@
 
 ## Unreleased
 ### Fixed
-- A YouTube "403 Forbidden" is tried again with a fresh link. The last try uses other YouTube clients, so it can save a lower quality.
+- A YouTube "403 Forbidden" is tried again with a fresh link. The last try uses another YouTube client, so it can save a lower quality.
 
 ## 0.8.11 - 2026-12-20
 ### New

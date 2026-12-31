@@ -40,8 +40,9 @@ const TRANSIENT: [&str; 13] = [
 ];
 pub const NO_SOUND: &str = "This video has no sound, so there is no MP3 to save.";
 pub const MAX_ATTEMPTS: u32 = 3;
-/// The last try asks YouTube as other clients. yt-dlp ignores this on other sites.
-const LAST_TRY_ARGS: [&str; 2] = ["--extractor-args", "youtube:player_client=android_vr,android"];
+/// The last try asks YouTube as another client. yt-dlp ignores this on other sites.
+/// It must need no JavaScript runtime and no PO token. An older yt-dlp skips an unknown name.
+const LAST_TRY_ARGS: [&str; 2] = ["--extractor-args", "youtube:player_client=ios_producer"];
 const REFUSED: &str = "YouTube refused the download (403). Update yt-dlp, then retry.";
 
 fn is_youtube(url: &str) -> bool {
@@ -171,6 +172,8 @@ pub struct Job {
     /// The child exited but its pipes are still open since this time.
     exit_at: Option<Instant>,
     killed: bool,
+    /// This attempt asks as the other client, because the one before got a 403.
+    switched: bool,
 }
 
 fn lock(m: &Mutex<Snapshot>) -> std::sync::MutexGuard<'_, Snapshot> {
@@ -209,6 +212,7 @@ impl Job {
             retry_at: None,
             exit_at: None,
             killed: false,
+            switched: false,
         }
     }
 
@@ -232,6 +236,7 @@ impl Job {
             s.err.clear();
             args
         };
+        self.switched = args.len() >= self.cmd.len();
         let mut c = Command::new(&self.cmd[0]);
         c.args(args)
             .stdin(Stdio::null())
@@ -310,7 +315,10 @@ impl Job {
         s.ok = !failed;
         if s.ok {
             s.err.clear();
-        } else if is_youtube(&s.url) && s.err.to_lowercase().contains("http error 403") {
+        } else if !self.killed
+            && is_youtube(&s.url)
+            && (self.switched || s.err.to_lowercase().contains("http error 403"))
+        {
             s.err = REFUSED.into();
         }
         s.skipped = s.ok && s.files.is_empty();
@@ -523,6 +531,27 @@ mod tests {
     fn final_403_says_what_to_do() {
         assert!(is_youtube("https://www.youtube.com/watch?v=1") && is_youtube("https://youtu.be/1"));
         assert!(!is_youtube("https://notyoutube.com/1") && !is_youtube("https://vimeo.com/youtube.com"));
+    }
+    #[test]
+    fn failed_other_client_still_says_403() {
+        let cfg = Config {
+            opts: Default::default(),
+            mode: crate::cmd::Mode::Mp3,
+            out_dir: "D".into(),
+            quality: String::new(),
+            archive: "A.txt".into(),
+            items: Default::default(),
+        };
+        let mut j = Job::new("no-such-exe", "https://youtu.be/1", &cfg, false);
+        {
+            let mut s = lock(&j.shared);
+            s.attempts = MAX_ATTEMPTS - 1;
+            s.err = "HTTP Error 403: Forbidden".into();
+        }
+        assert!(j.start().is_err() && j.switched);
+        lock(&j.shared).err = "Requested format is not available.".into();
+        j.finish(true);
+        assert_eq!(j.snapshot().err, REFUSED);
     }
     #[test]
     fn error_prefix_and_progress_floor() {
