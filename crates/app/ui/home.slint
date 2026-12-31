@@ -164,7 +164,7 @@ export component HomeScreen inherits Screen {
         VerticalLayout { spacing: Theme.s3;
             H2 { text: "FORMAT"; }
             HorizontalLayout { spacing: Theme.s2; alignment: start;
-                for nm[n] in names: Chip { text: nm; icon: icons[n]; selected: AppState.mode == n; clicked => { AppState.mode = n; AppState.quality = 0; } }
+                for nm[n] in names: Chip { text: nm; icon: icons[n]; tight: Theme.scale * 640px > root.width - 2 * Theme.s7; selected: AppState.mode == n; clicked => { AppState.mode = n; AppState.quality = 0; } }
             }
         }
     }
