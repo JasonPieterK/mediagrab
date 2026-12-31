@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const API: &str = "https://api.github.com/repos/JasonPieterK/mediagrab/releases/latest";
 const UA: &str = "MediaGrab-updater";
 const EXE: &str = "MediaGrab-Setup.exe";
-const SLIM: &str = "MediaGrab-Update.exe";
+const SLIM: &str = "MediaGrab-App-Update.exe";
 
 /// A release that is newer than the running app.
 #[derive(Clone)]

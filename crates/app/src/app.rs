@@ -707,9 +707,9 @@ pub fn install_app_update() {
         st.set_upd_progress(0.0);
     });
     std::thread::spawn(move || {
-        // The small installer has no yt-dlp or ffmpeg. Use the full one when any is missing.
+        // The small installer has no yt-dlp, ffmpeg or deno. Use the full one when any is missing.
         let full = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())).is_none_or(|d| {
-            ["yt-dlp.exe", "ffmpeg.exe"].iter().any(|f| !d.join(f).exists())
+            ["yt-dlp.exe", "ffmpeg.exe", "deno.exe"].iter().any(|f| !d.join(f).exists())
         });
         let pick = if full { rel.clone() } else { rel.clone().slim() };
         let res = mediagrab_core::update::download(&pick, |p| {

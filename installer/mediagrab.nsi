@@ -24,7 +24,9 @@ Unicode true
 
 Name "${APPNAME}"
 !ifdef UPDATE
-  OutFile "..\dist\MediaGrab-Update.exe" ; app only: in-app updates skip the 60 MB of yt-dlp and ffmpeg
+  ; App only: in-app updates skip yt-dlp, ffmpeg and deno.
+  ; Versions up to 0.8.11 look for MediaGrab-Update.exe. They find none, take the full installer and so get deno.
+  OutFile "..\dist\MediaGrab-App-Update.exe"
 !else
   OutFile "..\dist\MediaGrab-Setup.exe"
 !endif
@@ -83,6 +85,10 @@ UninstPage custom un.DataPage un.DataPageLeave
 !else
   !error "dist\bin\ffmpeg.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
 !endif
+!if /FileExists "${BIN_DIR}\deno.exe"
+!else
+  !error "dist\bin\deno.exe is missing. Run scripts/build-installer.sh (or .ps1) first."
+!endif
 !endif
 
 Var Fresh
@@ -107,7 +113,7 @@ Function ${UN}StopApp
     Pop $0
   ${EndIf}
   ; Children (also orphans) from this install folder only.
-  nsExec::Exec `powershell -NoProfile -Command "Get-Process yt-dlp,ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:MG_DIR + '\', 'OrdinalIgnoreCase') } | Stop-Process -Force"`
+  nsExec::Exec `powershell -NoProfile -Command "Get-Process yt-dlp,ffmpeg,deno -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and $$_.Path.StartsWith($$env:MG_DIR + '\', 'OrdinalIgnoreCase') } | Stop-Process -Force"`
   Pop $0
   Sleep 500
 FunctionEnd
@@ -116,15 +122,15 @@ FunctionEnd
 !insertmacro StopAppFn "un."
 
 Section "Install"
-  ; Close a running copy and its yt-dlp/ffmpeg children so files can be replaced.
+  ; Close a running copy and its yt-dlp/ffmpeg/deno children so files can be replaced.
   Call StopApp
   ; Desktop shortcut only on a fresh install, so updates keep a shortcut the user removed.
   StrCpy $Fresh 1
   IfFileExists "$INSTDIR\mediagrab.exe" 0 +2
     StrCpy $Fresh 0
   SetOutPath "$INSTDIR"
-  ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe in its own folder.
-  ; So all three files go in the same folder.
+  ; find_exe() looks for yt-dlp.exe next to mediagrab.exe. yt-dlp finds ffmpeg.exe and deno.exe in its own folder.
+  ; So all four files go in the same folder.
   ; A running exe cannot be overwritten but can be renamed. So an update works even while the old app is still closing.
   Delete /REBOOTOK "$INSTDIR\mediagrab.old"
   Rename "$INSTDIR\mediagrab.exe" "$INSTDIR\mediagrab.old"
@@ -133,6 +139,7 @@ Section "Install"
   !ifndef UPDATE
     File "${BIN_DIR}\yt-dlp.exe"
     File "${BIN_DIR}\ffmpeg.exe"
+    File "${BIN_DIR}\deno.exe"
   !endif
   File "..\assets\icon.ico"
   SetOutPath "$INSTDIR\licenses"
@@ -141,6 +148,7 @@ Section "Install"
   File "licenses\ffmpeg-LGPL-3.0.txt"
   File "licenses\ffmpeg-GPL-3.0.txt"
   File "licenses\yt-dlp-Unlicense.txt"
+  File "licenses\deno-MIT.txt"
   SetOutPath "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -190,12 +198,14 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\mediagrab.exe"
   Delete /REBOOTOK "$INSTDIR\yt-dlp.exe"
   Delete /REBOOTOK "$INSTDIR\ffmpeg.exe"
+  Delete /REBOOTOK "$INSTDIR\deno.exe"
   Delete /REBOOTOK "$INSTDIR\icon.ico"
   Delete /REBOOTOK "$INSTDIR\licenses\MIT.txt"
   Delete /REBOOTOK "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
   Delete /REBOOTOK "$INSTDIR\licenses\ffmpeg-LGPL-3.0.txt"
   Delete /REBOOTOK "$INSTDIR\licenses\ffmpeg-GPL-3.0.txt"
   Delete /REBOOTOK "$INSTDIR\licenses\yt-dlp-Unlicense.txt"
+  Delete /REBOOTOK "$INSTDIR\licenses\deno-MIT.txt"
   RMDir /REBOOTOK "$INSTDIR\licenses"
   Delete /REBOOTOK "$INSTDIR\Uninstall.exe"
   ; Never RMDir /r: the user may have picked a folder that holds their own files. This removes it only when empty.

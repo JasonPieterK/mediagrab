@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.12 - 2026-12-31
+### New
+- The installer includes Deno, a JavaScript runtime that yt-dlp needs for full YouTube support. The download is larger.
 ### Fixed
 - A YouTube "403 Forbidden" is tried again with a fresh link. The last try uses another YouTube client, so it can save a lower quality.
 
