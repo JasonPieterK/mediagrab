@@ -2,8 +2,8 @@
 # Build dist/MediaGrab-Setup.exe on Linux. Needs: rust (target x86_64-pc-windows-gnu), mingw-w64, curl, unzip, nsis.
 set -euo pipefail
 
-YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-YTDLP_SUMS_URL="https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
+YTDLP_URL="https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp.exe"
+YTDLP_SUMS_URL="https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/SHA2-256SUMS"
 # LGPL build only. Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
 # Pinned to one month-end release (BtbN deletes the daily ones after about two weeks). To update: pick a newer autobuild-* tag and its win64-lgpl asset name.
 FFMPEG_TAG="autobuild-2026-11-30-12-45"

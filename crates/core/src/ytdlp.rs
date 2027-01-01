@@ -317,13 +317,19 @@ pub fn thumbnail_bytes(video_id: &str) -> Vec<u8> {
     get().unwrap_or_default()
 }
 
+/// The updater's last line, or None when it failed. yt-dlp prints its errors on stderr.
+fn updated_line(o: &Out) -> Option<String> {
+    if o.timed_out || o.err.contains("ERROR:") {
+        return None;
+    }
+    o.out.trim().lines().last().map(String::from)
+}
+
 /// Try the yt-dlp updater, then winget. Returns a one-line result.
 pub fn update_ytdlp(exe: &str) -> String {
-    let out = run(exe, &["-U"], 120);
-    let last = out.trim().lines().last().unwrap_or("").to_string();
-    let low = last.to_lowercase();
-    if !last.is_empty() && !low.contains("error") && !low.contains("unable") {
-        return last;
+    let o = run_ex(exe, &["--update-to", "nightly"], 120, None);
+    if let Some(line) = updated_line(&o) {
+        return line;
     }
     let w = run_prog(
         "winget",
@@ -347,6 +353,17 @@ pub fn update_ytdlp(exe: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn update_result() {
+        let mut o = Out {
+            out: "Current version: a\nUpdated yt-dlp to nightly@b\n".into(),
+            ..Default::default()
+        };
+        assert_eq!(updated_line(&o).as_deref(), Some("Updated yt-dlp to nightly@b"));
+        o.err = "ERROR: Unable to write to yt-dlp.exe".into();
+        assert_eq!(updated_line(&o), None);
+        assert_eq!(updated_line(&Out::default()), None);
+    }
     #[test]
     fn search_real_output() {
         let real = "mGzoZP-5LEM\t3:56\tPhil Wickham\tPhil Wickham\t1200000\tPhil Wickham - Angels (Glory To God) - Live [Official Video]\n-S9HLhsjch0\t3:44\tPhil Wickham\tPhil Wickham\tNA\tPhil Wickham - Angels (Glory To God) [Official Lyric Video]\n";

@@ -71,7 +71,13 @@ pub fn read_error(err: &str, timed_out: bool) -> String {
     err.lines()
         .rev()
         .find_map(|l| l.trim().strip_prefix("ERROR:"))
-        .map(|l| l.trim().chars().take(160).collect())
+        .map(|l| {
+            if l.contains("not a bot") {
+                crate::job::BOT.into()
+            } else {
+                l.trim().chars().take(160).collect()
+            }
+        })
         .unwrap_or_else(|| {
             if timed_out { "Reading took too long." } else { "No items found." }.into()
         })
@@ -182,6 +188,7 @@ mod tests {
         assert!(!has(&flat_args("https://y/playlist?list=PL1", ""), "--playlist-end"));
         assert_eq!(read_error("x\nERROR: [y] Private\n", false), "[y] Private");
         assert_eq!(read_error("", true), "Reading took too long.");
+        assert_eq!(read_error("ERROR: confirm you are not a bot", false), crate::job::BOT);
     }
     #[test]
     fn modes_and_channel() {

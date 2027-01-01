@@ -44,6 +44,7 @@ pub const MAX_ATTEMPTS: u32 = 3;
 /// It must need no JavaScript runtime and no PO token. An older yt-dlp skips an unknown name.
 const LAST_TRY_ARGS: [&str; 2] = ["--extractor-args", "youtube:player_client=ios_producer"];
 const REFUSED: &str = "YouTube refused the download (403). Update yt-dlp, then retry.";
+pub(crate) const BOT: &str = "YouTube blocked this. Update yt-dlp, then retry.";
 
 fn is_youtube(url: &str) -> bool {
     let host = url.split("//").nth(1).unwrap_or(url).split(['/', '?']).next().unwrap_or("");
@@ -154,6 +155,9 @@ pub fn parse_line(s: &mut Snapshot, line: &str) {
     } else if line.starts_with("ERROR:") {
         s.err = line.replace("ERROR:", "").trim().into();
         let low = s.err.to_lowercase();
+        if low.contains("not a bot") {
+            s.err = BOT.into();
+        }
         if s.url.contains("instagram")
             && (low.contains("login required") || low.contains("rate-limit"))
         {
@@ -572,6 +576,12 @@ mod tests {
         assert_eq!(s.err, "[x] Video unavailable");
         parse_line(&mut s, "ERROR: login required");
         assert!(s.err.starts_with("Instagram needs login"));
+    }
+    #[test]
+    fn bot_check_gets_short_message() {
+        let mut s = snap("https://youtu.be/1");
+        parse_line(&mut s, "ERROR: [youtube] 1: Sign in to confirm you\u{2019}re not a bot. Use --cookies");
+        assert_eq!(s.err, BOT);
     }
     #[test]
     fn no_audio_gets_clear_message() {

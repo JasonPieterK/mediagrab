@@ -524,6 +524,7 @@ impl App {
 }
 
 /// Row lookups wait here. Three workers run them, so a big paste does not start a hundred yt-dlp.
+#[allow(clippy::type_complexity)]
 static INFO: Mutex<(VecDeque<(String, String, String)>, usize)> = Mutex::new((VecDeque::new(), 0));
 
 fn fetch_info(exe: String, url: String, cookies: String) {

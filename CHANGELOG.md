@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.13 - 2027-01-01
+### Fixed
+- YouTube downloads work again after the "not a bot" check. The installer now includes the nightly yt-dlp build, and Update yt-dlp installs it.
+- The "not a bot" error shows a short message that says what to do.
+
 ## 0.8.12 - 2026-12-31
 ### New
 - The installer includes Deno, a JavaScript runtime that yt-dlp needs for full YouTube support. The download is larger.

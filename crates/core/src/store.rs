@@ -515,9 +515,7 @@ mod tests {
     #[test]
     fn every_field_round_trips() {
         let d = tmp("all");
-        let mut x = Data::default();
-        x.theme = "light".into();
-        x.chime = "bell".into();
+        let mut x = Data { theme: "light".into(), chime: "bell".into(), ..Default::default() };
         x.history = vec![Entry { url: "u".into(), title: "t".into(), size: 7, ..Default::default() }];
         x.presets = vec![Value::from("p")];
         x.channels = vec![Value::from("c")];
