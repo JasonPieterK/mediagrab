@@ -244,7 +244,7 @@ mod tests {
             path: "p".into(),
             ..Default::default()
         };
-        let q = export_csv(&[r.clone()], &p).unwrap();
+        let q = export_csv(std::slice::from_ref(&r), &p).unwrap();
         assert_eq!(q, p);
         let t = std::fs::read(&p).unwrap();
         // A second export keeps the first file.
