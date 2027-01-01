@@ -1,8 +1,8 @@
 # Build dist\MediaGrab-Setup.exe on Windows. Needs: rust, NSIS (makensis on PATH).
 $ErrorActionPreference = 'Stop'
 
-$YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
-$YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'
+$YtdlpUrl      = 'https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp.exe'
+$YtdlpSumsUrl  = 'https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/SHA2-256SUMS'
 # LGPL build only (LGPL 3 or later, built with --enable-version3). Check configure flags: no --enable-gpl, no --enable-nonfree. See docs/specs/decisions.md D4.
 # Pinned to one month-end release (BtbN deletes the daily ones after about two weeks). To update: pick a newer autobuild-* tag and its win64-lgpl asset name.
 $FfmpegTag     = 'autobuild-2026-11-30-12-45'
