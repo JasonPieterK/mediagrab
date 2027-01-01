@@ -155,7 +155,7 @@ The URL is always the last argument.
 | `meta(url)` | `--no-playlist --skip-download --print "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(duration_string)s"` | Timeout 45 s. Returns None if fields are missing |
 | `playlist_titles(url)` | `--flat-playlist --yes-playlist --print "%(playlist_index)s\t%(title)s"` | Timeout 90 s |
 | `channel_latest(url, 8)` | `--flat-playlist --playlist-end 8 --print "%(id)s\t%(title)s"` | Timeout 90 s |
-| `update_ytdlp` | `yt-dlp -U`, then `winget upgrade --id yt-dlp.yt-dlp -e` | Timeout 120 s, then 300 s. Last line is the result |
+| `update_ytdlp` | `yt-dlp --update-to nightly`, then `winget upgrade --id yt-dlp.yt-dlp -e` | Timeout 120 s, then 300 s. Last line is the result |
 
 All helper calls pass `--no-warnings`.
 
